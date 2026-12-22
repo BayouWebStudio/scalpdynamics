@@ -113,15 +113,16 @@ function tattoo(){
     const nx=D.fx+rnd(-shake,shake)+k.jit*Math.sin(performance.now()/30), ny=D.fy+rnd(-shake,shake);
     const dist=Math.hypot(nx-D.x,ny-D.y), v=Math.hypot(D.fx-D.px,D.fy-D.py)/Math.max(dt,.001);
     D.px=D.fx;D.py=D.fy;
-    D.speed+= (v-D.speed)*Math.min(1,dt*8);
+    D.speed+= (v-D.speed)*Math.min(1,dt*4);
     k.pain=clamp(k.pain+dt*.045*hurt*(k.mode==='line'?1:.8)*(1+(k.volt-7)*.12));
     if(D.speed<ideal()*.22){D.still+=dt;if(D.still>(k.mode==='line'?.55:1.2)){blowout(nx,ny);D.still=0;}}else D.still=0;
     const ratio=D.speed/ideal();
     if(k.mode==='line'){
-      const good=ratio>.45&&ratio<1.9, faint=ratio>=1.9;
-      ink.strokeStyle=faint?'rgba(22,20,26,.35)':'rgb(26,23,30)';
-      ink.lineWidth=(ratio<.45?1.6:1)*Math.max(2.6,1.7*job.p.s);
-      if(faint)ink.setLineDash([3,6]);else ink.setLineDash([]);
+      const good=ratio>.45&&ratio<1.9, faint=ratio>=2.1;
+      // too slow spreads the line, too fast starves it; ease between widths so strokes stay smooth
+      const want=Math.max(2.6,1.7*job.p.s)*(ratio<.45?1.6:clamp(1.9/ratio,.3,1));
+      D.w=D.w?D.w+(want-D.w)*Math.min(1,dt*10):want;
+      ink.strokeStyle='rgb(26,23,30)';ink.lineWidth=D.w;
       ink.beginPath();ink.moveTo(D.x,D.y);ink.lineTo(nx,ny);ink.stroke();
       const n=Math.max(1,Math.ceil(dist/2));
       for(let i=1;i<=n;i++){const x=D.x+(nx-D.x)*i/n,y=D.y+(ny-D.y)*i/n;let near=false;
@@ -129,7 +130,7 @@ function tattoo(){
         k.total+=dist/n;if(!near)k.stray+=dist/n;}
       if(dist>.3){k.pace+=(good?1:faint?.3:.55)*dist;k.paceN+=dist;}
       k.ink=clamp(k.ink-dist/(W*3.2));
-      say(k.pain>.7?$('msg').textContent:faint?'Too fast: the line is breaking up.':ratio<.45?'Too slow: the line is spreading.':'Clean line.');
+      say(k.pain>.7?$('msg').textContent:faint?'Too fast: the ink is not taking.':ratio<.45?'Too slow: the line is spreading.':'Clean line.');
     }else{
       const R=9;
       shade.globalAlpha=.13;shade.fillStyle=d.ink;
