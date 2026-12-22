@@ -94,10 +94,11 @@ function build(){
   if(S.own.sign){const n=M.neon('TATTOO',2.4,.7,L.neon,SIGNS.block);n.userData.neon=true;n.position.set(W/2-1.6,1.15,F+.1);n.rotation.x=-.35;live.add(n);}
   // stations
   G.st.forEach((q,i)=>{
-    if(i<S.chairs){M.tattooChair(g,q.cx,q.cz,S.own.chair,L.seat);M.stool(g,q.ax,q.az);M.cart(g,q.cx+q.s*.95,q.cz-.1);if(S.own.lamp)M.lampStand(g,q.cx+q.s*.85,q.cz-.95,q.s);ob(q.cx-.42,q.cx+.42,q.cz-1,q.cz+1);
+    if(i<S.chairs){M.tattooChair(g,q.cx,q.cz,S.own.chair,L.seat);M.cart(g,q.cx+q.s*.95,q.cz-.1);if(S.own.lamp)M.lampStand(g,q.cx+q.s*.85,q.cz-.95,q.s);ob(q.cx-.42,q.cx+.42,q.cz-1,q.cz+1);
       {const mt=M.add(g,M.cyl(1.22,1.22,.012,40),M.mat(i?shade(L.wall,.8):L.rug,1),q.cx-q.s*.15,.007,q.cz);mt.scale.z=1.1;}}
     else{const m=M.mat('#ffcf6b',.8,0,.35);for(const a of[-1,1]){M.box(g,1.3,.01,.05,m,q.cx,.01,q.cz+.95*a,0,.004);M.box(g,.05,.01,1.95,m,q.cx+.63*a,.01,q.cz,0,.004);}}
   });
+  G.stools=G.st.slice(0,S.chairs).map(q=>{const o=new T.Group();M.stool(o,0,0);const m=M.merge(o);m.position.set(q.ax,0,q.az);live.add(m);return m;});
   // front of house
   const dk=G.deskX;M.desk(g,dk,G.deskZ,2.3);ob(dk-1.2,dk+1.2,G.deskZ-.36,G.deskZ+.36);
   M.sofa(g,-W/2+.52,F-2.01,S.own.lounge,L.sofa);ob(-W/2,-W/2+.98,F-3.4,F-.65);
@@ -107,7 +108,7 @@ function build(){
   M.plant(g,W/2-.4,F-.45,1.1);ob(W/2-.75,W/2,F-.8,F-.1);ob(1.4,2.1,-F,-F+.65);if(S.own.lounge){M.plant(g,-W/2+.35,F-.35,1.2);M.plant(g,-1.6,-F+.4,1.3);}M.plant(g,1.75,-F+.35,1);
   G.base=G.obs.length;
   for(const d of S.decor)if(!d.stored&&d.id!==placing?.id){const q=new T.Group();M.decor[d.k](q);q.position.set(d.x,0,d.z);q.rotation.y=d.r*Math.PI/2;g.add(q);ob(...foot(d));}
-  shopG=new T.Group();shopG.add(M.merge(g),live);scene.add(shopG);
+  const fixed=M.merge(g);G.live=fixed.userData.live;shopG=new T.Group();shopG.add(fixed,live);scene.add(shopG);
   sun.position.set(6,15,F+4);sun.target.position.set(0,0,0);
 }
 // floor rectangle of a decoration; quarter turns swap its sides
@@ -132,16 +133,20 @@ const signature=()=>JSON.stringify([S.name,S.custom.map(d=>d.id+(d.gone||'')),S.
 // Walk along the middle aisle, which is always clear.
 function route(a,x,z){const out=[];if(Math.abs(a.z-z)>.5||Math.abs(a.x-x)>3){if(Math.abs(a.x)>.35)out.push({x:0,z:a.z});out.push({x:0,z});}out.push({x,z});a.path=out;}
 function stepPath(a,dt){
-  if(!a.path.length)return true;const n=a.path[0],dx=n.x-a.x,dz=n.z-a.z,d=Math.hypot(dx,dz),v=a.spd*dt;
-  if(d<=v){a.x=n.x;a.z=n.z;a.path.shift();return !a.path.length;}
+  if(!a.path.length)return true;const n=a.path[0],dx=n.x-a.x,dz=n.z-a.z,d=Math.hypot(dx,dz);
+  // speed up, slow down for the last step, and round off corners
+  const last=a.path.length===1;a.pace=Math.min(1,(a.pace||.25)+dt*3.2);const v=a.spd*(a.mood<0?1.12:1)*Math.min(a.pace,last?Math.max(.3,d/.45):1)*dt;
+  if(a!==me&&!last&&d<.28){a.path.shift();return false;}
+  if(d<=v){a.x=n.x;a.z=n.z;a.path.shift();if(!a.path.length)a.pace=0;return !a.path.length;}
   a.x+=dx/d*v;a.z+=dz/d*v;a.face=Math.atan2(dx,dz);return false;
 }
 function hits(x,z){const r=.24;if(z<G.F&&Math.abs(x)>G.W/2-r)return true;if(z<-G.F+r||z>G.F+2.6||Math.abs(x)>9)return true;return G.obs.some(o=>x>o[0]-r&&x<o[1]+r&&z>o[2]-r&&z<o[3]+r);}
 function movePlayer(dt){
   let x=joy.x+(keys.d||keys.arrowright?1:0)-(keys.a||keys.arrowleft?1:0), z=joy.y+(keys.s||keys.arrowdown?1:0)-(keys.w||keys.arrowup?1:0);
   const l=Math.hypot(x,z);me.moving=false;
-  if(l>.12){me.path=[];const v=3.1*dt*Math.min(1,l)/l,nx=me.x+x*v,nz=me.z+z*v;me.face=Math.atan2(x,z);if(!hits(nx,me.z))me.x=nx;if(!hits(me.x,nz))me.z=nz;me.moving=true;}
+  if(l>.12){me.path=[];me.pace=Math.min(1,(me.pace||.3)+dt*4.5);const v=3.1*me.pace*dt*Math.min(1,l)/l,nx=me.x+x*v,nz=me.z+z*v;me.face=Math.atan2(x,z);if(!hits(nx,me.z))me.x=nx;if(!hits(me.x,nz))me.z=nz;me.moving=true;}
   else if(me.path.length){me.spd=3.1;const px=me.x,pz=me.z;stepPath(me,dt);if(hits(me.x,me.z)&&!hits(px,pz)){me.x=px;me.z=pz;me.path=[];}else me.moving=true;}
+  else me.pace=0;
 }
 
 /* ---------- clients ---------- */
@@ -160,17 +165,18 @@ function toSpot(c){
   const spots=c.appt?G.seats:G.counter, used=clients().filter(o=>o!==c&&o.spot&&!!o.appt===!!c.appt).map(o=>o.spot);
   c.spot=spots.find(s=>!used.includes(s))||spots[spots.length-1];route(c,c.spot.x,c.spot.z);c.st='in';
 }
-function leave(c,mood){c.st='leave';c.mood=mood||0;c.spot=null;c.pose='idle';if(c.onChair){const q=c.onChair;c.x=q.ax;c.z=q.az+.7;c.onChair=null;}route(c,0,G.F+1.3);c.path.push({x:c.x<0?-11:11,z:G.F+1.3});}
+function leave(c,mood){c.st='leave';c.mood=mood||0;c.spot=null;c.pose='idle';if(c.mood)c.react=1.5;if(c.mood<0)burst('puff',c.x,1.9,c.z,6);if(c.onChair){glide(c);const q=c.onChair;c.x=q.ax;c.z=q.az+.7;c.onChair=null;}route(c,0,G.F+1.3);c.path.push({x:c.x<0?-11:11,z:G.F+1.3});}
 function toChair(c){const q=station(c.appt.artist);c.st='toChair';c.spot=null;route(c,q.ax,q.az+.75);}
-function seatNow(c){const q=station(c.appt.artist);c.onChair=q;c.x=q.cx;c.z=q.cz;c.face=0;c.ry=0;c.st='chair';c.path=[];}
+function seatNow(c){glide(c);const q=station(c.appt.artist);c.part=PARTS[c.lead.part].name;c.near=c.part==='upper back'?q.s:-q.s;c.nerve=c.lead.nerve/Math.max(1,NERVE.length-1);c.onChair=q;c.x=q.cx;c.z=q.cz;c.face=c.part==='upper back'?Math.PI:0;c.st='chair';c.path=[];}
 const waitingFor=id=>clients().filter(c=>c.appt&&c.appt.artist===id&&(c.st==='wait'||c.st==='in')).sort((a,b)=>a.appt.slot-b.appt.slot);
 const chairTaken=id=>clients().some(c=>c.appt&&c.appt.artist===id&&(c.st==='toChair'||c.st==='chair'||c.st==='work'));
 const artistBusy=id=>chairTaken(id)||waitingFor(id).length>0;
 
 function stepClient(c,h,dt){
-  const p=c.appt;
+  const p=c.appt;c.inked=c.st==='work';
+  if(c.react>0){c.react-=dt;return;}
   if(p&&!S.appts.includes(p)&&c.st!=='leave')return leave(c);          // their artist left the shop
-  if(c.st==='in'){if(stepPath(c,dt)){c.st='wait';if(c.spot.sit){c.pose='sit';c.face=Math.PI/2;}else{c.pose='idle';c.face=c.appt?0:Math.PI;}}}
+  if(c.st==='in'){if(stepPath(c,dt)){c.st='wait';if(c.spot.sit){glide(c);c.pose='sit';c.face=Math.PI/2;}else{c.pose='idle';c.face=c.appt?0:Math.PI;}}}
   if((c.st==='in'||c.st==='wait')&&(!p||S.t>=slotStart(p.slot))||(c.st==='chair'&&p.artist===0&&!c.held)){
     const secs=(p?1.9:1.25)*(S.own.lounge?1.4:1)*(c.st==='chair'?2:1)*(me.st==='work'?1.8:1);
     if(!teaching())c.left-=h/secs/(1+decorCount()*.03);
@@ -181,7 +187,7 @@ function stepClient(c,h,dt){
 }
 function payUp(c,result){
   const p=c.appt,r=finish(p,artist(p.artist),result);
-  floatText(c.x,1.7,c.z,`+${usd(r.total)}`,'good');floatText(c.x,2.3,c.z,starStr(r.stars),'stars');if(r.stars===1)floatText(c.x,2.8,c.z,pick(['What is THIS?!','I want my money back!','Is that supposed to be a tattoo?']),'bad');r.stars===1?Sound.bad():Sound.cash();leave(c,r.stars>3?1:r.stars<3?-1:0);syncMess();save();
+  floatText(c.x,1.7,c.z,`+${usd(r.total)}`,'good');floatText(c.x,2.3,c.z,starStr(r.stars),'stars');if(r.stars===1)floatText(c.x,2.8,c.z,pick(['What is THIS?!','I want my money back!','Is that supposed to be a tattoo?']),'bad');r.stars===1?Sound.bad():Sound.cash();burst('coin',c.x,1.3,c.z,Math.min(16,6+r.total/40|0));if(r.stars===5)burst('love',c.x,1.8,c.z,6);leave(c,r.stars>3?1:r.stars<3?-1:0);syncMess();save();
 }
 
 /* ---------- staff ---------- */
@@ -191,7 +197,7 @@ function syncStaff(){
   people=people.filter(a=>{if(!['staff','desk','cleaner'].includes(a.kind)||want.some(w=>w[0]===a.kind&&w[1]===a.id))return true;scene.remove(a.p.root);return false;});
   for(const[k,id]of want){if(people.some(a=>a.kind===k&&a.id===id))continue;
     const n=Math.abs(id)*13, p=M.person(k==='staff'?staffLook(id):{skin:TONES[n%6],hair:M.HAIR[(n>>1)%8],style:M.STYLE[(n>>2)%9],shirt:k==='desk'?'#c08f3f':'#7a8b94',apron:k==='cleaner'?'#d8d4cb':0,gloves:k!=='desk',sleeves:true});
-    const a=actor(k,p,{id,z:G.F+1});if(k==='cleaner'){const mop=new T.Group();M.add(mop,M.cyl(.016,.016,1.3,6),M.mat('#c9a14a'),0,0,0,.5);M.box(mop,.34,.06,.12,M.mat('#e9e4da',.95),0,-.6,-.3,0,.02);mop.position.set(0,.72,.55);mop.rotation.y=Math.PI;p.root.add(mop);}
+    const a=actor(k,p,{id,z:G.F+1});
     people.push(a);}
 }
 const homeOf=a=>{if(a.kind==='staff'){const q=station(a.id);return{x:q.ax-q.s*.12,z:q.az+.95};}return a.kind==='desk'?{x:G.deskX-.1,z:G.deskZ-.75}:{x:-1.3,z:G.F-4.6};};
@@ -199,10 +205,10 @@ function goHome(a,dt){const q=homeOf(a);if(Math.hypot(a.x-q.x,a.z-q.z)>.15&&!a.p
 function stepStaff(a,h,dt){
   if(a.kind==='staff'){
     const q=station(a.id);if(!q)return;
-    if(a.job){a.x=q.ax;a.z=q.az;a.face=q.s*Math.PI/2;a.pose='work';a.prog+=h/workHours(a.job.appt);if(a.prog>=1){const c=a.job;a.job=null;a.pose='idle';payUp(c);}return;}
+    if(a.job){a.x=q.ax;a.z=q.az;a.face=q.s*Math.PI/2;a.pose='work';a.prog+=h/workHours(a.job.appt);if(a.prog>=1){const c=a.job;a.job=null;glide(a);a.pose='idle';payUp(c);}return;}
     goHome(a,dt);
     const c=clients().find(c=>c.st==='chair'&&c.appt.artist===a.id);
-    if(c){a.job=c;c.st='work';a.prog=0;a.path=[];return;}
+    if(c){glide(a);a.job=c;c.st='work';a.prog=0;a.path=[];return;}
     if(!chairTaken(a.id)){const w=waitingFor(a.id).find(c=>c.st==='wait');if(w)toChair(w);}
   }else if(a.kind==='desk'){
     goHome(a,dt);
@@ -222,7 +228,7 @@ function syncMess(){
   while(messes.length>n)scene.remove(messes.pop().g);
   let guard=0;while(messes.length<n&&guard++<300){const x=rnd(-G.W/2+.6,G.W/2-.6),z=rnd(-G.F+.7,G.F-.8);if(hits(x,z)||messes.some(m=>Math.hypot(m.x-x,m.z-z)<.8))continue;const g=M.mess();g.position.set(x,0,z);scene.add(g);messes.push({x,z,g,p:1});}
 }
-function wipe(m){messes=messes.filter(x=>x!==m);scene.remove(m.g);S.clean=clamp(S.clean+7,0,100);floatText(m.x,.5,m.z,'Clean','good');}
+function wipe(m){messes=messes.filter(x=>x!==m);scene.remove(m.g);S.clean=clamp(S.clean+7,0,100);floatText(m.x,.5,m.z,'Clean','good');burst('spark',m.x,.15,m.z,9);}
 function syncBoxes(){
   if(S.help.desk&&S.boxes.length){S.boxes.forEach(stockUp);S.boxes=[];note('The receptionist put the delivery away.');}
   const n=S.boxes.length-carry;while(boxes.length>n)scene.remove(boxes.pop());
@@ -274,7 +280,7 @@ function begin(c){
     if(v==='quick')startWork(c);
     else startSession(forSession(p.lead),p.price,r=>{open();startWork(c);let left=workHours(p)*HOUR;const dt=1/20;Sound.quiet=true;while(left>0&&me.st==='work'){step(dt);left-=dt;if(me.prog>=.97)break;}Sound.quiet=false;me.result=r;});},b));
 }
-function startWork(c){const q=G.st[0];me.st='work';me.job=c;me.prog=0;me.result=null;me.path=[];me.x=q.ax;me.z=q.az;me.face=q.s*Math.PI/2;}
+function startWork(c){const q=G.st[0];glide(me);me.st='work';me.job=c;me.prog=0;me.result=null;me.path=[];me.x=q.ax;me.z=q.az;me.face=q.s*Math.PI/2;}
 
 /* ---------- one tick of the shop ---------- */
 function step(dt){
@@ -300,7 +306,7 @@ function step(dt){
     else stepStaff(a,h,dt);
   }
   if(me.st==='work'){me.pose='work';me.prog+=h/workHours(me.job.appt);
-    if(me.prog>=1){const c=me.job;me.st='';me.job=null;me.pose='idle';me.z+=.6;payUp(c,me.result);me.result=null;}}
+    if(me.prog>=1){const c=me.job;glide(me);me.st='';me.job=null;me.pose='idle';me.z+=.6;if(!me.result||me.result.stars!==1)Motion.start(me,'pump');payUp(c,me.result);me.result=null;}}
   people=people.filter(a=>{if(a.gone)scene.remove(a.p.root);return !a.gone;});
   pedIn-=dt;if(pedIn<0&&people.filter(a=>a.kind==='ped').length<5){pedIn=rnd(2.5,7);const s=pick([-1,1]),tone=pick(TONES),a=actor('ped',M.person({skin:tone}),{tone,x:11*s,z:G.F+rnd(.9,2.2),spd:rnd(1.1,1.7)});a.path=[{x:-11*s,z:a.z}];people.push(a);}
 }
@@ -311,31 +317,66 @@ function label(id,x,y,z,html,cls=''){let e=tags.get(id);if(!e){e={el:document.cr
   if(e.html!==html){e.html=html;e.el.innerHTML=html;}if(e.cls!==cls){e.cls=cls;e.el.className='tag '+cls;}e.used=true;const pin=cls==='alert',v=new T.Vector3(x,y,z).project(cam),w=innerWidth,h=innerHeight;
   e.el.style.transform=`translate(${pin?clamp((v.x+1)/2*w,52,w-52):(v.x+1)/2*w}px,${pin?clamp((1-v.y)/2*h,150,h-150):(1-v.y)/2*h}px) translate(-50%,-100%)`;}
 const floatText=(x,y,z,t,cls='')=>{if(floats.length<14)floats.push({x,y,z,t,cls,age:0,id:'f'+Math.random()});};
+// slide smoothly from where someone is standing to where they are about to sit
+function glide(a){if(a.vx!==undefined)a.gl={x:a.vx,z:a.vz,t:0};}
+const spotV=new T.Vector3();
 function drawPerson(a,dt){
-  const walking=a===me?a.moving:a.path.length>0&&a.pose!=='mop';
-  let k=walking?'walk':a.pose;if(a===me&&carry)k=walking?'carry':'hold';if(a.onChair)k='lie';
-  M.pose(a.p,k,time,a===me?1.25:1);
-  let d=(a.face??a.ry)-a.ry;d=Math.atan2(Math.sin(d),Math.cos(d));a.ry+=d*Math.min(1,dt*12);
-  a.p.root.position.set(a.x,0,a.onChair?a.z-.12:a.z);a.p.root.rotation.y=a.ry;
+  const moving=a===me?a.moving:a.path.length>0&&!(a.react>0);let kind=a.onChair?'chair':a.react>0?(a.mood>0?(a.lead.id%2?'cheer':'admire'):'angry'):a.pose==='work'||a.pose==='mop'&&!moving?a.pose:moving?'stand':a.pose==='sit'?'sit':a.kind==='desk'?'desk':'stand';
+  // where they really are, plus rolling the stool along the client
+  let tx=a.x,tz=a.z,face=a.face??a.ry;const c=a.job;a.skin=null;
+  if(kind==='work'&&c&&c.onChair&&c.p.now){a.skin=Motion.spotOf(c,a.skinV||(a.skinV=new T.Vector3()));a.roll=(a.roll||0)+(clamp(a.skin.z-c.onChair.cz,-.62,.72)-(a.roll||0))*Motion.damp(3,dt);tz+=a.roll;}else a.roll=0;
+  if(kind==='chair'){tz-=a.part==='upper back'?-.06:.12;}
+  if(a.vx===undefined){a.vx=tx;a.vz=tz;a.v=a.turn=a.accel=0;a.gait=Math.random();a.mood=a.mood||0;}
+  if(a.gl){a.gl.t+=dt/.7;const k=Motion.ease(a.gl.t);tx=a.gl.x+(tx-a.gl.x)*k;tz=a.gl.z+(tz-a.gl.z)*k;if(a.gl.t>=1)a.gl=null;}
+  const d=Math.hypot(tx-a.vx,tz-a.vz),v0=a.v;a.vx=tx;a.vz=tz;
+  if(dt>0){a.v+=((kind==='work'||kind==='chair'?0:Math.min(d/dt,3.6))-a.v)*Motion.damp(16,dt);a.accel+=((a.v-v0)/dt-a.accel)*Motion.damp(8,dt);
+    const ry0=a.ry;a.ry+=Motion.wrap(face-a.ry)*Motion.damp(a===me?12:8,dt);a.turn+=(Motion.wrap(a.ry-ry0)/dt-a.turn)*Motion.damp(12,dt);
+    // steps follow the ground covered, so feet stay planted
+    const vv=Math.min(a.v,3.4),step=vv<.08?0:Math.min(d,3.6*dt)/((.55+.4*vv)*a.p.char.stride);a.gait+=step+(a.v<.5?Math.min(3,Math.abs(a.turn))*dt*.42:0);}
+  a.hurry=a.kind==='client'&&a.left<.4&&(a.st==='wait'||a.st==='in');a.carrying=a===me&&carry>0;
+  a.p.root.position.set(a.vx,0,a.vz);a.p.root.rotation.y=a.ry;Motion.animate(a,kind,time,dt);
 }
+// who is looking at whom, and who is chatting
+function attention(){
+  const open=!$('sheet').hidden&&!view3;let mate=null,best=2.4;
+  {for(const a of people){const d=Math.hypot(a.x-me.x,a.z-me.z);if(d<best&&(a.kind==='client'&&a.st!=='leave'||a.kind==='applicant')){best=d;mate=a;}}}
+  me.talking=false;for(const a of people){
+    const d=Math.hypot(a.x-me.x,a.z-me.z);a.eye=a.kind!=='ped'&&d<2.6||d<1.7?me:null;a.talking=false;
+    if(a.kind==='desk'){const c=people.find(o=>o.kind==='client'&&o.st==='in'&&Math.abs(o.z-G.F)<1.6);if(c){a.eye=c;if(c!==a.met){a.met=c;Motion.start(a,'wave');}}}
+    if(a.kind==='client'&&a.st==='wait'&&a.said!==1){a.said=1;Motion.start(a,'wave');}
+  }
+  me.eye=mate;
+  if(mate&&open){const q=Math.sin(time*.9)>0;mate.eye=me;me.eye=mate;if(!mate.onChair)mate.talking=q;me.talking=!q;if(me.st!=='work'){me.face=Math.atan2(mate.x-me.x,mate.z-me.z);if(!mate.onChair&&mate.pose!=='sit')mate.face=Math.atan2(me.x-mate.x,me.z-mate.z);}}
+}
+// little bursts: coins when paid, sparkles when clean, puffs when angry
+const bits=[],BIT={coin:['#e2b33c',.045,.3,.8],spark:['#d8f4ff',.03,.3,0],puff:['#8d8378',.07,1,0],love:['#ff5f7a',.045,.5,0]};
+function burst(kind,x,y,z,n=10){
+  if(!ok||Sound.quiet)return;const[c,r,rough,metal]=BIT[kind];
+  for(let i=0;i<n&&bits.length<60;i++){const m=new T.Mesh(kind==='coin'?M.cyl(r,r,.012,12):M.sph(r,8),M.mat(c,rough,metal,kind==='coin'?.25:kind==='puff'?0:.9)),a=rnd(0,6.28),s=rnd(.4,1.5);m.position.set(x,y,z);m.castShadow=kind==='coin';scene.add(m);
+    bits.push({m,kind,t:0,d:kind==='coin'?rnd(1,1.5):rnd(.6,1),x:Math.cos(a)*s,z:Math.sin(a)*s,y:kind==='coin'?rnd(2.6,4):rnd(.5,1.4),s:rnd(5,14)});}
+}
+function flyBits(dt){for(let i=bits.length;i--;){const b=bits[i],m=b.m;b.t+=dt;if(b.t>b.d){scene.remove(m);bits.splice(i,1);continue;}
+  if(b.kind==='coin'){b.y-=9.8*dt;m.rotation.x+=b.s*dt;m.rotation.z+=b.s*.6*dt;if(m.position.y<.03&&b.y<0){b.y*=-.4;b.x*=.6;b.z*=.6;m.position.y=.03;}}else{b.y*=1-dt*1.5;b.x*=1-dt*2.5;b.z*=1-dt*2.5;}
+  m.position.x+=b.x*dt;m.position.y+=b.y*dt;m.position.z+=b.z*dt;m.scale.setScalar(Math.max(.01,b.kind==='puff'?Math.sin(b.t/b.d*3.14)*1.5:Math.min(1,(b.d-b.t)/.3)));}}
 function light(){
   const e=clamp((S.t-16)/3);   // evening
   sun.intensity=2-e*1.3;sun.color.set('#ffe9c8').lerp(new T.Color('#ff9d63'),e);sun.position.x=6-e*14;hemi.intensity=2.1-e*.6;hemi.color.set('#fff1dc').lerp(new T.Color('#ffd0a0'),e*.7);
   glow.intensity=3+e*6;neonMesh.material.opacity=.75+e*.25;
 }
 function frame(dt){
-  time+=dt;for(const a of people)drawPerson(a,dt);drawPerson(me,dt);
-  const near=[me,...people].some(a=>Math.abs(a.x)<.9&&Math.abs(a.z-G.F)<1.1);door.rotation.y+=((near?1.5:0)-door.rotation.y)*Math.min(1,dt*7);
-  if(car){car.position.x+=car.userData.v*dt;if(Math.abs(car.position.x)>24){scene.remove(car);car=null;carIn=rnd(3,9);}}
+  time+=dt;attention();for(const a of people)drawPerson(a,dt);drawPerson(me,dt);flyBits(dt);for(const f of G.live)f(time);
+  G.stools.forEach((o,i)=>{const q=G.st[i],w=i?people.find(a=>a.kind==='staff'&&a.job&&station(a.id)===q):me.st==='work'?me:null,k=Motion.damp(w?14:2.5,dt),z=w&&!w.gl?w.vz:w?q.az:q.az,d=z-o.position.z;o.position.z+=d*k;o.rotation.y+=d*k*2;});
+  const near=[me,...people].some(a=>Math.abs(a.x)<.9&&Math.abs(a.z-G.F)<1.1);for(let n=Math.max(1,Math.ceil(dt/.02)),i=0;i<n;i++){const h=dt/n,u=door.userData;u.v=(u.v||0)+(((near?1.5:0)-door.rotation.y)*(near?70:38)-(u.v||0)*(near?11:5))*h;door.rotation.y+=u.v*h;}
+  if(car){car.position.x+=car.userData.v*dt;car.position.y=-.05+Math.sin(time*9)*.008;if(Math.abs(car.position.x)>24){scene.remove(car);car=null;carIn=rnd(3,9);}}
   else if((carIn-=dt)<0){const s=pick([-1,1]);car=M.car(pick(['#8a3b32','#3f5a6b','#d8d4cb','#c08f3f','#2f3338']));car.position.set(-23*s,-.05,G.F+(s>0?6.9:4.3));car.rotation.y=s>0?0:Math.PI;car.userData.v=s*7;scene.add(car);}
   light();
   const w=innerWidth,h=innerHeight,asp=w/h;if(cv.dataset.s!==w+'x'+h){cv.dataset.s=w+'x'+h;R3.setSize(w,h,false);cam.aspect=asp;}
-  const v=view3, dist=v==='me'?6:v?(asp<.8?21:16):(asp<.8?18.5:15)*zoom, lim=Math.max(0,G.W/2-dist*.36*asp+.5);
-  const tx=v==='me'?me.x:v?0:clamp(me.x,-lim,lim), tz=v==='me'?me.z:v==='place'&&placing?clamp(placing.z,-G.F+3,G.F-1):v?-G.F+4.2:clamp(me.z-.4,-G.F+3.2,G.F), pitch=v==='me'?.42:.86, ty=v==='me'?1:0, off=$('sheet').hidden?0:v==='me'?.16:v?.07:.12;
-  const q=me.cam||(me.cam={x:tx,z:tz,d:dist,p:pitch,y:ty,o:off}), k=me.camOk?Math.min(1,dt*5):1;me.camOk=true;
+  const v=view3, busy=me.st==='work'&&!v, dist=v==='me'?6:v?(asp<.8?21:16):(busy?(asp<.8?8.5:8):asp<.8?18.5:15)*zoom, lim=Math.max(0,G.W/2-dist*.36*asp+.5);
+  const tx=v==='me'?me.x:v?0:busy?(me.x+G.st[0].cx)/2:clamp(me.x,-lim,lim), tz=v==='me'?me.z:v==='place'&&placing?clamp(placing.z,-G.F+3,G.F-1):v?-G.F+4.2:busy?me.vz:clamp(me.z-.4,-G.F+3.2,G.F), pitch=v==='me'?.42:busy?.7:.86, ty=v==='me'?1:busy?.6:0, off=$('sheet').hidden?0:v==='me'?.16:v?.07:.12;
+  const q=me.cam||(me.cam={x:tx,z:tz,d:dist,p:pitch,y:ty,o:off}), k=me.camOk?Motion.damp(busy||q.d<14&&!v?2.4:5,dt):1;me.camOk=true;
   q.x+=(tx-q.x)*k;q.z+=(tz-q.z)*k;q.d+=(dist-q.d)*k;q.p+=(pitch-q.p)*k;q.y+=(ty-q.y)*k;q.o+=(off-q.o)*k;
   cam.position.set(q.x,q.y+q.d*q.p,q.z+q.d*Math.sqrt(1-q.p*q.p));cam.lookAt(q.x,q.y,q.z);cam.setViewOffset(w,h,0,h*q.o,w,h);cam.updateMatrixWorld();
-  if(v==='me'){me.face=Math.sin(time*.7)*.6;}
+  if(v==='me')me.face=Math.sin(time*.35)*.7;
   for(const e of tags.values())e.used=false;
   for(const c of clients()){
     const mine=c.appt&&c.appt.artist===0, bar=`<i class="pat"><b style="width:${Math.round(clamp(c.left)*20)*5}%;background:${c.left>.5?'#6fae6f':c.left>.25?'#e2b866':'#d0503f'}"></b></i>`;
@@ -402,7 +443,7 @@ function open(){document.body.classList.remove('panel');closeSheet();view3=null;
 function pause(){running=false;joy.x=joy.y=0;joy.on=false;$('stick').hidden=true;Sound.buzz(false);if(S)save();}
 function reset(){ // new day or new shop: empty the floor
   if(!ok)return;for(const a of people)scene.remove(a.p.root);people=[];messes.forEach(m=>scene.remove(m.g));messes=[];boxes.forEach(b=>scene.remove(b));boxes=[];carry=0;
-  G=layoutFor(S.prem);Object.assign(me,{x:0,z:G.F-1.2,ry:Math.PI,face:Math.PI,path:[],st:'',job:null,pose:'idle',camOk:false});
+  G=layoutFor(S.prem);Object.assign(me,{x:0,z:G.F-1.2,ry:Math.PI,face:Math.PI,path:[],st:'',job:null,pose:'idle',camOk:false,vx:undefined,gl:null,act:null});for(const b of bits)scene.remove(b.m);bits.length=0;
   if(JSON.stringify(S.me)!==me.sig)dressMe();build();syncStaff();for(const a of people){const h=homeOf(a);a.x=h.x;a.z=h.z;}
 }
 
@@ -435,7 +476,7 @@ return {setView(v){view3=v;},startPlace,movePlace,endPlace,findSpot,point(x,z,y=
   walkIn(){const l=newLead(true);l.d='leaf';l.part=0;l.place=0;l.nerve=0;l.fair=80;const c=comeIn(l,null);c.x=5*Math.sign(c.x);Sound.bell();},
   init(){init();requestAnimationFrame(loop);$('mute').textContent=S.mute?'Unmute':'Mute';},open,pause,reset,step,artistBusy,
   // used by the automated tests
-  dbg:{get me(){return me;},get people(){return people;},get G(){return G;},get messes(){return messes;},options,clients,inside,toChair,assign,startWork,wipe,chairTaken,leave,frame:d=>frame(d),render:()=>R3.info.render}};
+  dbg:{get me(){return me;},get people(){return people;},get G(){return G;},get messes(){return messes;},options,clients,inside,toChair,assign,startWork,wipe,chairTaken,leave,frame:d=>frame(d),move:d=>movePlayer(d),get cam(){return cam;},get scene(){return scene;},get R3(){return R3;},joy,burst,comeIn,seatNow,setCarry(n){carry=n;me.box.visible=n>0;},render:()=>R3.info.render}};
 })();
 
 World.init();World.reset();show('floor');
