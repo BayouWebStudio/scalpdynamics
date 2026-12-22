@@ -1,5 +1,27 @@
 'use strict';
 /* Game content and balance numbers. */
+const COLOURS=[{n:'black',c:'#23252c'},{n:'deep red',c:'#9c2420'},{n:'ocean blue',c:'#1f4f86'},{n:'forest green',c:'#2a5c3a'},{n:'plum',c:'#6b2f5e'}];
+// A vibe sets every colour at once and draws more clients who want that style.
+const VIBES={
+  parlour:{name:'Old-school parlour',style:'trad',wall:'#3d5852',back:'brick',floor:'oak',neon:'#ff5a3c',seat:'#6d1f22',sofa:'#7a4a2a',rug:'#6d2a26'},
+  harbour:{name:'Harbour',style:'trad',wall:'#2f5266',back:'tile',floor:'dark',neon:'#38d6ff',seat:'#7a2d22',sofa:'#35566b',rug:'#22405a'},
+  noir:{name:'Neon noir',style:'black',wall:'#2b2836',back:'concrete',floor:'dark',neon:'#c04bff',seat:'#1c1b1e',sofa:'#3a3348',rug:'#3b2352'},
+  punk:{name:'Punk garage',style:'black',wall:'#8d2f55',back:'graffiti',floor:'checker',neon:'#4dff9a',seat:'#1c1b1e',sofa:'#a83a66',rug:'#1f1f23'},
+  gallery:{name:'Quiet gallery',style:'fine',wall:'#d9d4ca',back:'plaster',floor:'pale',neon:'#ffb25a',seat:'#c9bca8',sofa:'#b9ae9d',rug:'#a5937b'},
+  green:{name:'Greenhouse',style:'fine',wall:'#6f8a6a',back:'panel',floor:'oak',neon:'#ffe08a',seat:'#5b3a24',sofa:'#4d6b4a',rug:'#35563c'}
+};
+const BACKS={brick:'Brick',tile:'Tiles',concrete:'Concrete',graffiti:'Graffiti',plaster:'Plaster',panel:'Wood panels'};
+const FLOORS={oak:'Oak',dark:'Dark wood',pale:'Pale wood',checker:'Checkerboard',concrete:'Concrete'};
+const PAINT=['#3d5852','#2f5266','#2b2836','#8d2f55','#d9d4ca','#6f8a6a','#b0654a','#c08f3f','#6b2a2a','#1f1f23'];
+const SEATS=['#1c1b1e','#6d1f22','#7a4a2a','#35566b','#4d6b4a','#a83a66','#c9bca8','#c08f3f'];
+const NEONS=['#ff5a3c','#38d6ff','#c04bff','#4dff9a','#ffb25a','#ff4fa3','#ffe08a','#f4f4ff'];
+const SIGNS={script:['Script','italic 700','Georgia,serif'],block:['Block','900','Impact,Arial Black,sans-serif'],type:['Typewriter','700','Courier New,monospace']};
+const SHOP_NAMES=['Steady Hand','Black Lantern','Ink & Anchor','Third Needle','Velvet Dagger','Paper Moon','Sailor’s Rest','Nine Moths','Good Bones','The Quiet Buzz'];
+// w,d = floor space in metres
+const DECOR={
+  cactus:{name:'Big cactus',cost:60,w:.5,d:.5}, lava:{name:'Lava lamp table',cost:90,w:.5,d:.5}, guitar:{name:'Guitar',cost:150,w:.5,d:.45}, skull:{name:'Skull on a stand',cost:180,w:.5,d:.5},
+  dog:{name:'Shop dog',cost:250,w:.9,d:.75}, arcade:{name:'Arcade machine',cost:350,w:.75,d:.75}, jukebox:{name:'Jukebox',cost:420,w:.85,d:.55}, tank:{name:'Fish tank',cost:480,w:1.15,d:.5}, bike:{name:'Vintage motorbike',cost:1400,w:.7,d:1.9}
+};
 const STYLES={trad:'Traditional',black:'Blackwork',fine:'Fine line'};
 // len = how many of the day's four time slots a piece takes.
 // Original flash designs, drawn in a 200x200 box. line = outlines to trace, fill = areas to shade.
@@ -28,17 +50,17 @@ const DESIGNS = [
 ];
 const PARTS = [
   {name:'forearm', pain:1.0, fee:1.0}, {name:'shoulder', pain:.85, fee:1.0},
-  {name:'ribs', pain:1.7, fee:1.3}, {name:'ankle', pain:1.4, fee:1.15}, {name:'calf', pain:.95, fee:1.0}
+  {name:'ribs', pain:1.7, fee:1.3}, {name:'ankle', pain:1.4, fee:1.15}, {name:'calf', pain:.95, fee:1.0}, {name:'chest', pain:1.4, fee:1.25}, {name:'upper back', pain:1.1, fee:1.15}
 ];
 const TONES = ['#f0cdb0','#e3b18c','#c68e66','#a26c48','#7d4f34','#5c3a28'];
-const PLACES = [{n:'centered and straight',x:0,y:0,a:0},{n:'a little higher than center',x:0,y:-.16,a:0},{n:'centered, tilted slightly right',x:0,y:0,a:15},{n:'a little lower, tilted slightly left',x:0,y:.14,a:-15}];
+const PLACES = [{n:'centered and straight',x:0,y:0,a:0},{n:'a little higher than center',x:0,y:-.09,a:0},{n:'centered, tilted slightly right',x:0,y:0,a:15},{n:'a little lower, tilted slightly left',x:0,y:.08,a:-15}];
 const NAMES=['Maya','Theo','Priya','Jonah','Lena','Marcus','Ines','Dario','Nadia','Cole','Yuki','Amara','Felix','Rosa','Owen','Tara','Hugo','Leila','Sam','Bea','Viktor','Noor','Gus','Elif'];
 const ARTISTS=['Remy','Juno','Kit','Soren','Mika','Dell','Asha','Bruno','Wren','Tomas','Zadie','Ozan'];
 const TIMES=['11:00','13:00','15:00','17:00'];
 const WEEK=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
 const SOURCES=['saw your reviews','found you online','heard about you from a friend','walked past the shop'];
 const UPGRADES=[
-  {id:'pen',name:'Rotary pen machine',cost:450,desc:'Your hand shakes less when you tattoo.'},
+  {id:'pen',name:'Tuned brass coil machine',cost:450,desc:'Brass frame, red coils. Your hand shakes less when you tattoo.'},
   {id:'chair',name:'Adjustable client chairs',cost:350,desc:'Clients feel pain 30% slower.'},
   {id:'lamp',name:'Magnifier lamp',cost:220,desc:'Stencil stays visible under ink and blood.'},
   {id:'auto',name:'Autoclave',cost:700,desc:'The shop gets dirty at half the speed.'},

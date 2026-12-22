@@ -1,5 +1,6 @@
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
 [hidden]{display:none!important}
+html,body,button,label,input,main{touch-action:manipulation}
 html,body{height:100%;overflow:hidden;background:#141110;color:#efe7dc;font:15px/1.4 system-ui,-apple-system,sans-serif;-webkit-user-select:none;user-select:none}
 #world{position:fixed;inset:0;width:100%;height:100%;touch-action:none;display:block}
 #app{position:relative;height:100%;max-width:520px;pointer-events:none;margin:0 auto;display:flex;flex-direction:column;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
@@ -80,3 +81,33 @@ body.panel #tags,body.panel #stick{display:none}
 #stick{position:fixed;left:0;top:0;width:104px;height:104px;border-radius:50%;border:2px solid rgba(255,255,255,.35);background:rgba(20,17,16,.25);pointer-events:none}
 #stick i{position:absolute;left:28px;top:28px;width:44px;height:44px;border-radius:50%;background:rgba(255,255,255,.6)}
 #sheet{position:fixed;left:50%;bottom:0;transform:translateX(-50%);width:100%;max-width:520px;max-height:80%;overflow-y:auto;background:#1c1816;border-radius:18px 18px 0 0;border-top:1px solid #4b403a;padding:16px 16px calc(16px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:10px;pointer-events:auto}
+.swatch{padding:6px;display:grid;place-items:center}
+.swatch i{display:block;width:100%;height:28px;border-radius:7px;border:1px solid rgba(255,255,255,.18)}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chips button{flex:0 0 auto;min-width:46px;padding:8px 12px;font-size:14px}
+.chips .swatch{padding:5px;width:50px}
+.tabs{display:flex;gap:4px;border-bottom:1px solid #3a312c}
+.tabs button{flex:1;border:0;border-radius:0;background:none;padding:6px 2px;font-size:14px;color:#a99c8f;border-bottom:2px solid transparent}
+.tabs button.on{color:#efe7dc;border-bottom-color:#e2b866}
+#sheet.style{height:46%;max-height:46%}
+#sheet.place{height:auto}
+#sheet h2{margin:0}
+input[type=text]{font:600 17px system-ui,sans-serif;color:#efe7dc;background:#2e2724;border:1px solid #4b403a;border-radius:12px;padding:12px;width:100%;min-height:48px;-webkit-user-select:text;user-select:text}
+#hint.tut{background:#f3e6cc;color:#231a14;font-size:16px;font-weight:600;padding:10px 16px;border-radius:14px;max-width:94%}
+#hint button{display:block;margin:6px auto 0;min-height:32px;padding:2px 12px;font-size:13px;background:none;border:1px solid #a08f78;color:#5a4a3a}
+.tip{background:#f3e6cc;color:#231a14;border-radius:12px;padding:10px 14px;font-weight:600}
+.pulse{animation:pulse 1s infinite alternate}
+@keyframes pulse{to{box-shadow:0 0 0 5px rgba(255,207,107,.75)}}
+@media (prefers-reduced-motion:reduce){.pulse{animation:none;box-shadow:0 0 0 4px rgba(255,207,107,.75)}}
+.stick{position:sticky;bottom:-16px;display:flex;gap:8px;background:#1c1816;padding:10px 0 14px;margin-bottom:-16px}
+.stick button{flex:1}
+body:has(#sheet.style:not([hidden])) #hint,body:has(#sheet.place:not([hidden])) #hint,body:has(#sheet.style:not([hidden])) #hud .row{visibility:hidden}
+#sheet.style.tall{height:58%;max-height:58%}
+body:has(#sheet:not([hidden])) #act{visibility:hidden}
+.tools button{padding:6px 2px;font-size:14px}
+body.inking #view{touch-action:none;overflow:hidden}
+.bodymap{width:38px;height:66px;flex:none}
+.stage .bodymap{position:absolute;left:8px;top:8px;width:40px;height:69px;padding:4px;background:rgba(20,17,16,.72);border-radius:8px;pointer-events:none}
+.filebtn{position:relative;overflow:hidden;display:grid;place-items:center;font-weight:600;background:#b23b2e;border:1px solid #d0503f;border-radius:12px;min-height:46px;padding:10px;text-align:center;cursor:pointer}
+.filebtn input{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer}
+.filebtn:focus-within{outline:2px solid #e2b866}

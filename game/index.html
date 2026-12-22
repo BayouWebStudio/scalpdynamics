@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Steady Hand: Tattoo Studio</title>
-<meta name="claude:search" content="A 3D tattoo shop management game for phones, seen from above. Walk your artist around the studio, greet clients who come in off the street, seat and tattoo them by hand, mop up, stock shelves, coach staff, answer booking requests on your phone, buy equipment and grow into bigger premises. A shop tycoon simulation.">
+<meta name="claude:search" content="A 3D tattoo shop management game for phones, seen from above. Walk your artist around the studio, greet clients who come in off the street, seat and tattoo them by hand, mop up, stock shelves, coach staff, answer booking requests on your phone, import or draw your own designs, buy equipment, name and decorate the shop and grow into bigger premises. A shop tycoon simulation.">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <link rel="stylesheet" href="style.css">
 </head>
@@ -17,7 +17,7 @@
     <div id="hint"></div>
     <div id="toasts" aria-live="polite"></div>
     <button id="act" hidden></button>
-    <div class="row"><button id="phone">Phone</button><button id="fast">Speed up</button><button id="mute">Sound on</button></div>
+    <div class="row"><button id="phone">Phone</button><button id="style">Style</button><button id="fast">Speed</button><button id="mute">Mute</button></div>
   </div>
   <main id="view"></main>
   <nav id="nav"></nav>
@@ -25,9 +25,12 @@
 <div id="sheet" hidden></div>
 <script src="vendor/three.min.js"></script>
 <script src="data.js"></script>
+<script src="body.js"></script>
 <script src="tattoo.js"></script>
 <script src="models.js"></script>
 <script src="shop.js"></script>
+<script src="designs.js"></script>
+<script src="studio.js"></script>
 <script src="world.js"></script>
 </body>
 </html>
