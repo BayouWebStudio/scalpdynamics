@@ -43,7 +43,7 @@ function init(){
   me=actor('me',{root:new T.Group()});dressMe();
 }
 function dressMe(){ // rebuild your artist after a change of look
-  scene.remove(me.p.root);me.p=M.person({...S.me,pants:'#28303c',sleeves:false,ink:true,gloves:true});scene.add(me.p.root);
+  scene.remove(me.p.root);me.p.dispose?.();me.p=M.person({...S.me,body:S.me.body||'m',build:+(S.me.build??.25),face:+(S.me.face??1),seed:4,tall:1,pants:'#39455a',sleeves:false,ink:true,gloves:true});scene.add(me.p.root);
   const ring=new T.Mesh(new T.RingGeometry(.32,.385,32),new T.MeshBasicMaterial({color:'#ffcf6b',transparent:true,opacity:.85}));ring.rotation.x=-Math.PI/2;ring.position.y=.02;me.p.root.add(ring);
   me.box=M.deliveryBox();me.box.position.set(0,.98,.42);me.box.visible=carry>0;me.p.root.add(me.box);me.sig=JSON.stringify(S.me);
 }
@@ -154,7 +154,15 @@ const clients=()=>people.filter(a=>a.kind==='client');
 const inside=()=>clients().filter(c=>c.st!=='leave');
 const station=id=>G.st[id===0?0:1+S.staff.findIndex(s=>s.id===id)];
 const staffer=id=>people.find(a=>a.kind==='staff'&&a.id===id);
-const look=l=>{const r=(l.id*7919)%97;return{skin:l.tone,hair:M.HAIR[r%M.HAIR.length],shirt:M.CLOTH[(r>>1)%M.CLOTH.length],style:M.STYLE[(r>>2)%M.STYLE.length],beard:r%7===0};};
+// clients dress so the spot they want tattooed is easy to reach; for ribs, chest and back the top comes off in the chair
+const WEAR={shoulder:'tank',calf:'shorts',ankle:'shorts'};
+const look=l=>{const part=PARTS[l.part].name;const q={...People.look(l.id*7.3+l.name.length,People.bodyOf(l.name),l.tone),seed:l.id,outfit:WEAR[part]||'tee'};if(part==='upper back'&&(q.style==='long'||q.style==='tail'))q.style='bun';return q;};
+const BARE=['ribs','chest','upper back'], AT={'upper back':'back'};
+// draw the finished piece (or the purple stencil it starts as) on the client's skin
+function inkOn(c,stencil,stars=5){
+  const l=c.lead,d=design(l.d),part=PARTS[l.part].name,s=(c.near||1)<0?'A':'B',off=Math.max(0,3.5-stars);
+  c.p.tattoo([{at:(AT[part]||part)+s,size:{forearm:.10,shoulder:.10,calf:.12,ankle:.085,ribs:.15,chest:.13,'upper back':.14}[part],turn:(PLACES[l.place]?.a||0)*Math.PI/180+off*.12*(l.id%2?1:-1),alpha:stencil?.55:.92,draw:g=>{if(off&&!stencil)g.transform(1,off*.07,off*-.09,1-off*.06,0,0);People.ink(g,d,stencil?'#4b32a0':colour(l));}}]);
+}
 const workHours=p=>p.len*2-.5;
 function comeIn(lead,appt,from){
   const c=actor('client',from?from.p:M.person(look(lead)),{lead,appt,st:'in',left:1,mood:0});
@@ -165,9 +173,10 @@ function toSpot(c){
   const spots=c.appt?G.seats:G.counter, used=clients().filter(o=>o!==c&&o.spot&&!!o.appt===!!c.appt).map(o=>o.spot);
   c.spot=spots.find(s=>!used.includes(s))||spots[spots.length-1];route(c,c.spot.x,c.spot.z);c.st='in';
 }
-function leave(c,mood){c.st='leave';c.mood=mood||0;c.spot=null;c.pose='idle';if(c.mood)c.react=1.5;if(c.mood<0)burst('puff',c.x,1.9,c.z,6);if(c.onChair){glide(c);const q=c.onChair;c.x=q.ax;c.z=q.az+.7;c.onChair=null;}route(c,0,G.F+1.3);c.path.push({x:c.x<0?-11:11,z:G.F+1.3});}
+function leave(c,mood){if(BARE.includes(c.part))c.p.dress(c.p.street||'tee');c.st='leave';c.mood=mood||0;c.spot=null;c.pose='idle';if(c.mood)c.react=1.5;if(c.mood<0)burst('puff',c.x,1.9,c.z,6);if(c.onChair){glide(c);const q=c.onChair;c.x=q.ax;c.z=q.az+.7;c.onChair=null;}route(c,0,G.F+1.3);c.path.push({x:c.x<0?-11:11,z:G.F+1.3});}
 function toChair(c){const q=station(c.appt.artist);c.st='toChair';c.spot=null;route(c,q.ax,q.az+.75);}
-function seatNow(c){glide(c);const q=station(c.appt.artist);c.part=PARTS[c.lead.part].name;c.near=c.part==='upper back'?q.s:-q.s;c.nerve=c.lead.nerve/Math.max(1,NERVE.length-1);c.onChair=q;c.x=q.cx;c.z=q.cz;c.face=c.part==='upper back'?Math.PI:0;c.st='chair';c.path=[];}
+function seatNow(c){glide(c);const q=station(c.appt.artist);c.part=PARTS[c.lead.part].name;c.near=c.part==='upper back'?q.s:-q.s;c.nerve=c.lead.nerve/Math.max(1,NERVE.length-1);c.onChair=q;c.x=q.cx;c.z=q.cz;c.face=c.part==='upper back'?Math.PI:0;c.st='chair';c.path=[];c.p.street=c.p.outfit;
+  if(BARE.includes(c.part))c.p.dress('bare');else if(WEAR[c.part])c.p.dress(c.p.outfit==='shorts'&&c.part==='shoulder'?'tank':WEAR[c.part]);else if(['long','smart','suit','work'].includes(c.p.outfit))c.p.dress('tee');}
 const waitingFor=id=>clients().filter(c=>c.appt&&c.appt.artist===id&&(c.st==='wait'||c.st==='in')).sort((a,b)=>a.appt.slot-b.appt.slot);
 const chairTaken=id=>clients().some(c=>c.appt&&c.appt.artist===id&&(c.st==='toChair'||c.st==='chair'||c.st==='work'));
 const artistBusy=id=>chairTaken(id)||waitingFor(id).length>0;
@@ -186,17 +195,19 @@ function stepClient(c,h,dt){
   if(c.st==='leave'&&stepPath(c,dt))c.gone=true;
 }
 function payUp(c,result){
-  const p=c.appt,r=finish(p,artist(p.artist),result);
+  const p=c.appt,r=finish(p,artist(p.artist),result);inkOn(c,false,r.stars);
   floatText(c.x,1.7,c.z,`+${usd(r.total)}`,'good');floatText(c.x,2.3,c.z,starStr(r.stars),'stars');if(r.stars===1)floatText(c.x,2.8,c.z,pick(['What is THIS?!','I want my money back!','Is that supposed to be a tattoo?']),'bad');r.stars===1?Sound.bad():Sound.cash();burst('coin',c.x,1.3,c.z,Math.min(16,6+r.total/40|0));if(r.stars===5)burst('love',c.x,1.8,c.z,6);leave(c,r.stars>3?1:r.stars<3?-1:0);syncMess();save();
 }
 
 /* ---------- staff ---------- */
-const staffLook=id=>{const n=id*13;return{skin:TONES[n%6],hair:M.HAIR[(n>>1)%8],style:M.STYLE[(n>>2)%9],shirt:'#24262b',apron:M.CLOTH[n%9],ink:true,gloves:true,sleeves:false,beard:n%4===0};};
+const drop=a=>{scene.remove(a.p.root);a.p.dispose?.();};
+const staffLook=(id,name)=>{const n=id*13;name=name||S.staff.find(a=>a.id===id)?.name||'';return{...People.look(id*3.7+1,People.bodyOf(name),TONES[n%6]),seed:id,outfit:n%3?'tee':'tank',shirt:pick2(n,['#24262b','#2f3338','#5a2f2f','#c9bfae']),apron:n%2?M.CLOTH[n%9]:0,ink:true,gloves:true};};
+const pick2=(n,a)=>a[n%a.length];
 function syncStaff(){
   const want=[...S.staff.map(a=>['staff',a.id]),...(S.help.desk?[['desk',-1]]:[]),...(S.help.cleaner?[['cleaner',-2]]:[])];
-  people=people.filter(a=>{if(!['staff','desk','cleaner'].includes(a.kind)||want.some(w=>w[0]===a.kind&&w[1]===a.id))return true;scene.remove(a.p.root);return false;});
+  people=people.filter(a=>{if(!['staff','desk','cleaner'].includes(a.kind)||want.some(w=>w[0]===a.kind&&w[1]===a.id))return true;drop(a);return false;});
   for(const[k,id]of want){if(people.some(a=>a.kind===k&&a.id===id))continue;
-    const n=Math.abs(id)*13, p=M.person(k==='staff'?staffLook(id):{skin:TONES[n%6],hair:M.HAIR[(n>>1)%8],style:M.STYLE[(n>>2)%9],shirt:k==='desk'?'#c08f3f':'#7a8b94',apron:k==='cleaner'?'#d8d4cb':0,gloves:k!=='desk',sleeves:true});
+    const p=M.person(k==='staff'?staffLook(id):k==='desk'?{...People.look(21,'f',TONES[1]),seed:21,style:'bun',hair:'#3b2417',outfit:'smart',shirt:'#c08f3f',pants:'#28303c'}:{...People.look(33,'m',TONES[4]),seed:33,style:'curly',hair:'#1d1714',outfit:'work',shirt:'#d8d4cb',pants:'#4c678f',gloves:true});
     const a=actor(k,p,{id,z:G.F+1});
     people.push(a);}
 }
@@ -208,7 +219,7 @@ function stepStaff(a,h,dt){
     if(a.job){a.x=q.ax;a.z=q.az;a.face=q.s*Math.PI/2;a.pose='work';a.prog+=h/workHours(a.job.appt);if(a.prog>=1){const c=a.job;a.job=null;glide(a);a.pose='idle';payUp(c);}return;}
     goHome(a,dt);
     const c=clients().find(c=>c.st==='chair'&&c.appt.artist===a.id);
-    if(c){glide(a);a.job=c;c.st='work';a.prog=0;a.path=[];return;}
+    if(c){glide(a);a.job=c;inkOn(c,true);c.st='work';a.prog=0;a.path=[];return;}
     if(!chairTaken(a.id)){const w=waitingFor(a.id).find(c=>c.st==='wait');if(w)toChair(w);}
   }else if(a.kind==='desk'){
     goHome(a,dt);
@@ -254,7 +265,7 @@ function options(){
   for(const s of S.staff){const n=staffer(s.id);if(n&&!n.job&&s.coached!==S.day)a(n.x,n.z,1.1,`Coach ${s.name}`,()=>{s.coached=S.day;for(const k in s.skill)s.skill[k]=clamp(s.skill[k]+1.5,0,98);s.morale=clamp(s.morale+6,0,100);floatText(n.x,2.1,n.z,'Skill up, morale up','good');Sound.clean();});}
   G.st.forEach((q,i)=>{if(i>=S.chairs)a(q.cx,q.cz,1.3,`Add a chair, ${usd(chairCost())}`,()=>{if(S.cash<chairCost()){toast('Not enough money for another chair.');return;}buyChair();refresh();Sound.cash();toast('Chair ready. Pick an artist to work at it.');show('team');});});
   for(const n of people)if(n.kind==='ped'&&!n.carded)a(n.x,n.z,1.5,'Offer a card',()=>{n.carded=true;S.fol+=1;const r=Math.random();
-    if(r<.3&&S.t<CLOSE-1){people=people.filter(x=>x!==n);const l=newLead(true);l.tone=n.tone;comeIn(l,null,n);floatText(n.x,2,n.z,'Sure, why not?','good');Sound.pop();}
+    if(r<.3&&S.t<CLOSE-1){people=people.filter(x=>x!==n);const l=newLead(true);l.tone=n.tone;if(n.p.sex)l.name=pick(NAMES.filter(x=>People.bodyOf(x)===n.p.sex));comeIn(l,null,n);floatText(n.x,2,n.z,'Sure, why not?','good');Sound.pop();}
     else if(r<.5){S.leads.push(newLead());floatText(n.x,2,n.z,'I’ll message you','good');Sound.msg();}else floatText(n.x,2,n.z,pick(['No thanks','Maybe later','In a hurry!']));},0);
   a(G.deskX+.6,G.deskZ-.7,.9,'Use the computer',()=>show('book'),0);
   return o.sort((x,y)=>x.d-y.d)[0];
@@ -265,7 +276,7 @@ function interview(n){
   sheet(`<h2>${a.name}, tattoo artist</h2><div>“Got room for one more? Here’s my book.”</div><div class="muted">${skills(a)}${a.claim?'<br>There are no healed tattoos in the book.':a.tried?'':'<br>The book has fresh and healed photos.'}<br>Takes ${Math.round(a.cut*100)}% of each tattoo.${packed?' You have no room for another chair.':extra?` You need another chair for them, ${usd(extra)}.`:''}</div>
   <button class="primary" data-h="yes" ${canHire()?'':'disabled'}>Hire ${a.name}${extra&&!packed?` and buy a chair, ${usd(extra)}`:''}</button>${a.tried?'':`<button data-h="try" ${S.cash<TRIAL?'disabled':''}>Ask for a trial tattoo, ${usd(TRIAL)}</button>`}<button data-h="later">Let me think</button><button data-h="no">No thanks</button>`,
   b=>on('h',v=>{closeSheet();if(v==='later')return;if(v==='try'){const lied=trial(a);toast(lied?`<span class="bad">That was a mess. ${a.name} made it all up.</span>`:`<span class="good">Clean work. ${a.name} is the real thing.</span>`);lied?Sound.bad():Sound.clean();interview(n);return;}if(v==='no'){goAway(n);return;}
-    hire(a.id);n.gone=true;people=people.filter(x=>x!==n);scene.remove(n.p.root);refresh();const s=staffer(a.id);if(s){s.x=n.x;s.z=n.z;s.path=[];}Sound.cash();},b));
+    hire(a.id);n.gone=true;people=people.filter(x=>x!==n);drop(n);refresh();const s=staffer(a.id);if(s){s.x=n.x;s.z=n.z;s.path=[];}Sound.cash();},b));
 }
 function talk(c){
   const l=c.lead,st=design(l.d).style;
@@ -280,7 +291,7 @@ function begin(c){
     if(v==='quick')startWork(c);
     else startSession(forSession(p.lead),p.price,r=>{open();startWork(c);let left=workHours(p)*HOUR;const dt=1/20;Sound.quiet=true;while(left>0&&me.st==='work'){step(dt);left-=dt;if(me.prog>=.97)break;}Sound.quiet=false;me.result=r;});},b));
 }
-function startWork(c){const q=G.st[0];glide(me);me.st='work';me.job=c;me.prog=0;me.result=null;me.path=[];me.x=q.ax;me.z=q.az;me.face=q.s*Math.PI/2;}
+function startWork(c){inkOn(c,true);const q=G.st[0];glide(me);me.st='work';me.job=c;me.prog=0;me.result=null;me.path=[];me.x=q.ax;me.z=q.az;me.face=q.s*Math.PI/2;}
 
 /* ---------- one tick of the shop ---------- */
 function step(dt){
@@ -296,8 +307,8 @@ function step(dt){
   const rate=.1+PLACES_TO_RENT[S.prem].walk*.75+(S.own.sign?.18:0)+(S.ads.flyers?.35:0)+(rating()-3.5)*.12;
   if(!teaching()&&S.t>OPEN+.3&&S.t<CLOSE-1.6&&clients().filter(c=>!c.appt&&c.st!=='leave').length<2&&Math.random()<rate*h){comeIn(newLead(true),null);Sound.bell();}
   while(S.later.length&&S.t>=S.later[0]){S.later.shift();const l=newLead();S.leads.push(l);toast(`New message from ${l.name}`);Sound.msg();badge();}
-  if(S.visit&&S.t>S.visit){S.visit=0;const a=S.cands[0];if(a){const n=actor('applicant',M.person(staffLook(a.id)),{id:a.id,x:pick([-10,10]),z:G.F+1.3,wait:1.8,name:a.name});route(n,G.counter[2].x,G.counter[2].z);people.push(n);note(`${a.name} is looking for work. Go and talk to them.`);Sound.bell();}}
-  if(S.inspect&&S.t>S.inspect){S.inspect=0;const a=actor('inspector',M.person({shirt:'#e9e4da',pants:'#28303c',style:'short',sleeves:true,clip:true}),{x:10,z:G.F+1.3,spd:1.3});route(a,0,-G.F+1.2);a.path.push({x:0,z:G.F-3},{x:-1,z:G.F-3.6});people.push(a);note('The health inspector is here.');Sound.bell();}
+  if(S.visit&&S.t>S.visit){S.visit=0;const a=S.cands[0];if(a){const n=actor('applicant',M.person(staffLook(a.id,a.name)),{id:a.id,x:pick([-10,10]),z:G.F+1.3,wait:1.8,name:a.name});route(n,G.counter[2].x,G.counter[2].z);people.push(n);note(`${a.name} is looking for work. Go and talk to them.`);Sound.bell();}}
+  if(S.inspect&&S.t>S.inspect){S.inspect=0;const a=actor('inspector',M.person({...People.look(58,'m',TONES[0]),seed:58,style:'short',beard:false,outfit:'suit',shirt:'#59606c',pants:'#59606c',clip:true}),{x:10,z:G.F+1.3,spd:1.3});route(a,0,-G.F+1.2);a.path.push({x:0,z:G.F-3},{x:-1,z:G.F-3.6});people.push(a);note('The health inspector is here.');Sound.bell();}
   for(const a of [...people]){
     if(a.kind==='client')stepClient(a,h,dt);
     else if(a.kind==='inspector'){if(stepPath(a,dt)){if(a.done)a.gone=true;else{a.done=true;const r=inspection();floatText(a.x,2.1,a.z,r?'Passed':'Fined $300',r?'good':'bad');r?Sound.clean():Sound.bad();route(a,0,G.F+1.3);a.path.push({x:11,z:G.F+1.3});}}}
@@ -307,8 +318,8 @@ function step(dt){
   }
   if(me.st==='work'){me.pose='work';me.prog+=h/workHours(me.job.appt);
     if(me.prog>=1){const c=me.job;glide(me);me.st='';me.job=null;me.pose='idle';me.z+=.6;if(!me.result||me.result.stars!==1)Motion.start(me,'pump');payUp(c,me.result);me.result=null;}}
-  people=people.filter(a=>{if(a.gone)scene.remove(a.p.root);return !a.gone;});
-  pedIn-=dt;if(pedIn<0&&people.filter(a=>a.kind==='ped').length<5){pedIn=rnd(2.5,7);const s=pick([-1,1]),tone=pick(TONES),a=actor('ped',M.person({skin:tone}),{tone,x:11*s,z:G.F+rnd(.9,2.2),spd:rnd(1.1,1.7)});a.path=[{x:-11*s,z:a.z}];people.push(a);}
+  people=people.filter(a=>{if(a.gone)drop(a);return !a.gone;});
+  pedIn-=dt;if(pedIn<0&&people.filter(a=>a.kind==='ped').length<5){pedIn=rnd(2.5,7);const s=pick([-1,1]),tone=pick(TONES),a=actor('ped',M.person((n=>({...People.look(n,n%2?'f':'m',tone),seed:n,outfit:n%2?pick(['tee','smart','smart','shorts','tank']):pick(['tee','long','smart','long','shorts','suit'])}))(Math.random()*9999|0)),{tone,x:11*s,z:G.F+rnd(.9,2.2),spd:rnd(1.1,1.7)});a.path=[{x:-11*s,z:a.z}];people.push(a);}
 }
 
 /* ---------- drawing ---------- */
@@ -442,7 +453,7 @@ function refresh(){if(!ok)return;if(JSON.stringify(S.me)!==me.sig)dressMe();buil
 function open(){document.body.classList.remove('panel');closeSheet();view3=null;running=true;refresh();badge();hintWas='';if(ok)hud();Studio.welcome();}
 function pause(){running=false;joy.x=joy.y=0;joy.on=false;$('stick').hidden=true;Sound.buzz(false);if(S)save();}
 function reset(){ // new day or new shop: empty the floor
-  if(!ok)return;for(const a of people)scene.remove(a.p.root);people=[];messes.forEach(m=>scene.remove(m.g));messes=[];boxes.forEach(b=>scene.remove(b));boxes=[];carry=0;
+  if(!ok)return;for(const a of people)drop(a);people=[];messes.forEach(m=>scene.remove(m.g));messes=[];boxes.forEach(b=>scene.remove(b));boxes=[];carry=0;
   G=layoutFor(S.prem);Object.assign(me,{x:0,z:G.F-1.2,ry:Math.PI,face:Math.PI,path:[],st:'',job:null,pose:'idle',camOk:false,vx:undefined,gl:null,act:null});for(const b of bits)scene.remove(b.m);bits.length=0;
   if(JSON.stringify(S.me)!==me.sig)dressMe();build();syncStaff();for(const a of people){const h=homeOf(a);a.x=h.x;a.z=h.z;}
 }

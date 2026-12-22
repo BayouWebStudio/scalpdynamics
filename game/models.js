@@ -73,7 +73,7 @@ function person(o={}){
   if(o.clip){box(Al.f,.2,.26,.02,mat('#d9cfb8'),.05,-.28,.06);}
   let tool=null;if(o.gloves){tool=coil(Ar.f,0,-.31,0,1.45);tool.scale.setScalar(1.25);tool.visible=false;}
   // everyone walks a little differently
-  return {root,hips,up,head,L,R:Rr,Al,Ar,tool,eyes,brows,mouth,face:.25,blink:R(1,4),phase:Math.random()*6,char:{stride:R(.92,1.08),bounce:R(.7,1.5),sway:R(.6,1.6),arms:R(.7,1.2),lean:R(-.02,.05)}};
+  return {root,hips,up,head,L,R:Rr,Al,Ar,tool,eyes,brows,mouth,sc:1.12,dim:{sx:.235,sy:.5,sz:0,ua:.26,fa:.18,hx:.105,th:.41,sh:.38,an:.05},dress(){},tattoo(){},dispose(){},face:.25,blink:R(1,4),phase:Math.random()*6,char:{stride:R(.92,1.08),bounce:R(.7,1.5),sway:R(.6,1.6),arms:R(.7,1.2),lean:R(-.02,.05)}};
 }
 // props for Motion
 function phone(){const g=new T.Group();g.position.set(0,-.3,.045);g.rotation.x=.5;box(g,.075,.14,.014,dark(),0,0,0,0,.005);box(g,.064,.12,.004,mat('#a9dcf2',.4,0,.9),0,0,-.008,0,.001);return g;}
@@ -153,5 +153,5 @@ function merge(group){
     list.forEach(q=>q.dispose());const mesh=new T.Mesh(g,m);mesh.castShadow=mesh.receiveShadow=true;mesh.userData.own=true;out.add(mesh);}
   return out;
 }
-return {mat,box,add,cyl,rbox,sph,person,phone,towel,mop,tattooChair,stool,cart,lampStand,sofa,plant,desk,shelf,sink,table,deliveryBox,mess,car,tree,frame,neon,decor,merge,canvasTex,texMat,planks,bricks,paving,asphalt,checker,concrete,tiles,panels,graffiti,HAIR,CLOTH,STYLE};
+return {coil,mat,box,add,cyl,rbox,sph,person,phone,towel,mop,tattooChair,stool,cart,lampStand,sofa,plant,desk,shelf,sink,table,deliveryBox,mess,car,tree,frame,neon,decor,merge,canvasTex,texMat,planks,bricks,paving,asphalt,checker,concrete,tiles,panels,graffiti,HAIR,CLOTH,STYLE};
 })();

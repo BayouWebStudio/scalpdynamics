@@ -1,7 +1,8 @@
 'use strict';
 /* Making the shop yours (name, vibe, colours, decor, your look) and the guided first client. */
 const Studio=(()=>{
-const HAIRS={short:'Short',bun:'Bun',long:'Long',bob:'Bob',mohawk:'Mohawk',beanie:'Beanie',bald:'Bald'};
+const HAIRS={short:'Short',bun:'Bun',long:'Long',bob:'Bob',mohawk:'Mohawk',beanie:'Beanie',messy:'Messy',curly:'Wavy',tail:'Ponytail',afro:'Afro',bald:'Bald'};
+const BODIES={m:'Man',f:'Woman'}, BUILDS={0:'Slim',.25:'Average',.9:'Big'}, FACES={0:'1',1:'2',2:'3',3:'4',4:'5',5:'6'}, EYES={brown:'Brown',blue:'Blue',green:'Green'};
 let tab='vibe';
 const sw=(attr,list,cur)=>`<div class="chips">${list.map(c=>`<button class="swatch ${c===cur?'on':''}" data-${attr}="${c}" aria-label="Colour ${c}"><i style="background:${c}"></i></button>`).join('')}</div>`;
 const chips=(attr,obj,cur)=>`<div class="chips">${Object.entries(obj).map(([k,v])=>`<button class="${k===String(cur)?'on':''}" data-${attr}="${k}">${Array.isArray(v)?v[0]:v}</button>`).join('')}</div>`;
@@ -20,7 +21,7 @@ const VIEWS={
   flash:()=>`<div class="muted">Your own designs hang on the wall and clients ask for them. Use art you made or have permission to use.</div>
     <div class="row"><label class="filebtn">Import a picture<input type="file" id="dFile" accept="image/png,image/jpeg,image/webp"></label><button id="dDraw">Draw one</button></div>
     ${Designer.active().map(d=>`<div class="item"><canvas class="pic" data-pic="${d.id}"></canvas><div><b>${d.name}</b><div class="muted">${STYLES[d.style]} · ${d.len*2} hours · about ${usd(d.base)}</div></div><button data-drop="${d.id}">Remove</button></div>`).join('')}`,
-  you:()=>`<div>Hair</div>${chips('style',HAIRS,S.me.style)}${sw('hair',Models.HAIR,S.me.hair)}<div>Skin</div>${sw('skin',[...TONES,'#b97e58'],S.me.skin)}<div>Shirt</div>${sw('shirt',['#24262b',...Models.CLOTH],S.me.shirt)}<div>Apron</div><div class="chips"><button data-apron="" class="${S.me.apron?'':'on'}">None</button></div>${sw('apron',['#8a3b32','#1f1f23','#3f5a6b','#4d6b4a','#c08f3f','#d8d4cb'],S.me.apron)}<div class="chips"><button id="beard" class="${S.me.beard?'on':''}">Beard</button></div>`
+  you:()=>`<div>Body</div>${chips('body',BODIES,S.me.body||'m')}${chips('build',BUILDS,S.me.build??.25)}<div>Face</div>${chips('face',FACES,S.me.face??1)}<div>Eyes</div>${chips('eyes',EYES,S.me.eyes||'brown')}<div>Hair</div>${chips('style',HAIRS,S.me.style)}${sw('hair',Models.HAIR,S.me.hair)}<div>Skin</div>${sw('skin',[...TONES,'#b97e58'],S.me.skin)}<div>Shirt</div>${sw('shirt',['#24262b',...Models.CLOTH],S.me.shirt)}<div>Apron</div><div class="chips"><button data-apron="" class="${S.me.apron?'':'on'}">None</button></div>${sw('apron',['#8a3b32','#1f1f23','#3f5a6b','#4d6b4a','#c08f3f','#d8d4cb'],S.me.apron)}<div class="chips"><button id="beard" class="${S.me.beard?'on':''}">Beard</button></div>`
 };
 function open(t){
   if(S.tut<4&&S.tut>0)return toast('Finish the tutorial first, or skip it.');
@@ -37,7 +38,7 @@ function wire(b){
   on('vibe',v=>{S.look=lookOf(v);redraw();},b);
   for(const k of['wall','back','floor','seat','sofa','rug','neon'])on(k,v=>{S.look[k]=v;redraw();},b);
   on('sign',v=>{S.sign=v;redraw();},b);
-  for(const k of['style','hair','skin','shirt','apron'])on(k,v=>{S.me[k]=v;redraw();},b);
+  for(const k of['style','hair','skin','shirt','apron','body','build','face','eyes'])on(k,v=>{S.me[k]=v;redraw();},b);
   const bd=b.querySelector('#beard');if(bd)bd.onclick=()=>{S.me.beard=!S.me.beard;redraw();};
   b.querySelectorAll('[data-pic]').forEach(c=>thumb(c,design(c.dataset.pic)));
   const f=b.querySelector('#dFile');if(f){f.onchange=()=>Designer.importFile(f.files[0]);b.querySelector('#dDraw').onclick=Designer.draw;}
