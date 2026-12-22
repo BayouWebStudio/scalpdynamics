@@ -245,7 +245,7 @@ for g,G in(('male','m'),('female','f')):
             gone|=(W[:,[BI['clav'+q] for q in'AB']].sum(1)>.03)&(np.abs(V[:,0])>.088)&(V[:,1]>D['sy']+.84-.16);gone|=(W[:,[BI[k+q] for q in'AB' for k in('arm','clav')]].sum(1)>.5)&(V[:,1]>hem+.028)
         ARM=[BI[k+s] for s in'AB' for k in('arm','elbow','fore')];CL=[BI['clav'+s] for s in'AB']
         noarm=lambda m,c:clip(m,None,c-(m.w[:,ARM].sum(1)+.5*m.w[:,CL].sum(1)),1)
-        if torso=='tank':top_=noarm(top_,.27);top_.pos=top_.pos+top_.nrm*.006;gone&=~((W[:,ARM].sum(1)+.5*W[:,CL].sum(1))>.18)
+        if torso=='tank':top_=noarm(top_,.27);top_.pos=top_.pos+top_.nrm*.006;gone&=~((W[:,ARM].sum(1)+.5*W[:,CL].sum(1))>.06)
         if torso=='band':
             top_=noarm(top_,.33);lo,hi=D['sy']+.84-.20,D['sy']+.84-.030;top_=clip(clip(top_,1,lo,1),1,hi,-1);top_.pos=top_.pos+top_.nrm*.005;top_.w=top_.w.copy();mv=CL+ARM;top_.w[:,BI['chest']]+=top_.w[:,mv].sum(1);top_.w[:,mv]=0;body_=~legs&(W[:,[BI[k+s] for s in'AB' for k in('arm','elbow','fore','clav')]].sum(1)<.3);gone=(gone&((V[:,1]<belt-.075)|(legs&(V[:,1]<.86))))|(body_&(V[:,1]>lo+.016)&(V[:,1]<hi-.016)&(W[:,ARM].sum(1)+.5*W[:,CL].sum(1)<.26))
         if name=='work':pan.pos=pan.pos+pan.nrm*.004
