@@ -83,7 +83,7 @@ function newLead(short){
     fair,budget:Math.round(fair*rnd(.9,1.45)*(S.own.lounge?1.12:1)/5)*5,left:2,src:pick(SOURCES)};
 }
 const NERVE=[{n:'Calm, already has tattoos.',m:.75},{n:'A bit nervous.',m:1.1},{n:'First tattoo, very nervous.',m:1.4}];
-const forSession=l=>({name:l.name,col:colOf(l),d:design(l.d),part:PARTS[l.part],nerve:NERVE[l.nerve],tone:l.tone,place:PLACES[l.place]});
+const forSession=l=>({id:l.id,name:l.name,col:colOf(l),d:design(l.d),part:PARTS[l.part],nerve:NERVE[l.nerve],tone:l.tone,place:PLACES[l.place]});
 const wants=l=>`${design(l.d).name.toLowerCase()} in ${COLOURS[colOf(l)].n} on the ${PARTS[l.part].name}`;
 const colOf=l=>l.col??l.id%COLOURS.length, colour=l=>COLOURS[colOf(l)].c;
 function acceptChance(l,price,dep,wait){

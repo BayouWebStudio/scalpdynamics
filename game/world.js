@@ -16,6 +16,8 @@ const Sound=(()=>{
     bell(){tone(1568,0,.9,.09);tone(1976,.12,1.1,.08);}, cash(){tone(988,0,.12,.08,'square');tone(1319,.09,.35,.07,'square');},
     pop(){tone(620,0,.09,.09);}, clean(){tone(880,0,.12,.06);tone(1175,.07,.2,.06);}, bad(){tone(220,0,.3,.1,'triangle');tone(165,.16,.45,.1,'triangle');},
     msg(){tone(1047,0,.1,.06);tone(1397,.1,.16,.06);},
+    tune(f){if(bz)bz.frequency.value=f;},
+    good(n=0){tone(784*Math.pow(1.122,Math.min(n,6)),0,.12,.06);tone(1175*Math.pow(1.122,Math.min(n,6)),.08,.22,.06);},
     buzz(on){if(on&&ac&&!S.mute){if(bz)return;const o=ac.createOscillator(),g=ac.createGain(),f=ac.createBiquadFilter();o.type='square';o.frequency.value=96;f.type='bandpass';f.frequency.value=720;f.Q.value=.6;g.gain.value=.022;o.connect(f).connect(g).connect(ac.destination);o.start();bz=o;}
       else if(!on&&bz){bz.stop();bz=null;}}
   };
@@ -157,6 +159,8 @@ const staffer=id=>people.find(a=>a.kind==='staff'&&a.id===id);
 // clients dress so the spot they want tattooed is easy to reach; for ribs, chest and back the top comes off in the chair
 const WEAR={shoulder:'tank',calf:'shorts',ankle:'shorts'};
 const look=l=>{const part=PARTS[l.part].name;const q={...People.look(l.id*7.3+l.name.length,People.bodyOf(l.name),l.tone),seed:l.id,outfit:WEAR[part]||'tee'};if(part==='upper back'&&(q.style==='long'||q.style==='tail'))q.style='bun';return q;};
+// how they sit in the chair, for the close-up while you work
+const clientLook=c=>({...look(c.lead),outfit:c.p.outfit||'tee'});
 const BARE=['ribs','chest','upper back'], AT={'upper back':'back'};
 // draw the finished piece (or the purple stencil it starts as) on the client's skin
 function inkOn(c,stencil,stars=5){
@@ -195,7 +199,7 @@ function stepClient(c,h,dt){
   if(c.st==='leave'&&stepPath(c,dt))c.gone=true;
 }
 function payUp(c,result){
-  const p=c.appt,r=finish(p,artist(p.artist),result);inkOn(c,false,r.stars);
+  const p=c.appt,r=finish(p,artist(p.artist),result);if(result?.art&&c.p.wearInk){c.p.tattoo([]);c.p.wearInk(result.art);}else inkOn(c,false,r.stars);
   floatText(c.x,1.7,c.z,`+${usd(r.total)}`,'good');floatText(c.x,2.3,c.z,starStr(r.stars),'stars');if(r.stars===1)floatText(c.x,2.8,c.z,pick(['What is THIS?!','I want my money back!','Is that supposed to be a tattoo?']),'bad');r.stars===1?Sound.bad():Sound.cash();burst('coin',c.x,1.3,c.z,Math.min(16,6+r.total/40|0));if(r.stars===5)burst('love',c.x,1.8,c.z,6);leave(c,r.stars>3?1:r.stars<3?-1:0);syncMess();save();
 }
 
@@ -289,7 +293,7 @@ function begin(c){
   sheet(`<h2>${p.lead.name}, ${design(p.lead.d).name.toLowerCase()}</h2><div class="muted">On the ${PARTS[p.lead.part].name}, ${usd(p.price)}. ${NERVE[p.lead.nerve].n}</div><button class="primary" data-go="hand">Tattoo it myself</button><button data-go="quick">Quick session (skill ${Math.round(S.my*100)})</button><div class="muted">Good hands-on work raises your skill and hangs on your wall.</div>`,
   b=>on('go',v=>{closeSheet();c.held=true;c.st='work';
     if(v==='quick')startWork(c);
-    else startSession(forSession(p.lead),p.price,r=>{open();startWork(c);let left=workHours(p)*HOUR;const dt=1/20;Sound.quiet=true;while(left>0&&me.st==='work'){step(dt);left-=dt;if(me.prog>=.97)break;}Sound.quiet=false;me.result=r;});},b));
+    else startSession({...forSession(p.lead),side:c.near||1,look:clientLook(c)},p.price,r=>{open();startWork(c);let left=workHours(p)*HOUR;const dt=1/20;Sound.quiet=true;while(left>0&&me.st==='work'){step(dt);left-=dt;if(me.prog>=.97)break;}Sound.quiet=false;me.result=r;});},b));
 }
 function startWork(c){inkOn(c,true);const q=G.st[0];glide(me);me.st='work';me.job=c;me.prog=0;me.result=null;me.path=[];me.x=q.ax;me.z=q.az;me.face=q.s*Math.PI/2;}
 
@@ -483,7 +487,7 @@ $('mute').onclick=()=>{S.mute=!S.mute;Sound.buzz(false);$('mute').textContent=S.
 $('phone').onclick=()=>show('book');$('style').onclick=()=>Studio.open();
 
 const teaching=()=>S.tut<4;
-return {setView(v){view3=v;},startPlace,movePlace,endPlace,findSpot,point(x,z,y=2.7){goal={x,z,y};},
+return {get gl(){return ok?R3:null;},resized(){cv.dataset.s='';},lookOf:look,setView(v){view3=v;},startPlace,movePlace,endPlace,findSpot,point(x,z,y=2.7){goal={x,z,y};},
   walkIn(){const l=newLead(true);l.d='leaf';l.part=0;l.place=0;l.nerve=0;l.fair=80;const c=comeIn(l,null);c.x=5*Math.sign(c.x);Sound.bell();},
   init(){init();requestAnimationFrame(loop);$('mute').textContent=S.mute?'Unmute':'Mute';},open,pause,reset,step,artistBusy,
   // used by the automated tests

@@ -68,7 +68,7 @@ function person(o={}){
   const Al=arm('A'),Ar=arm('B'),L=leg('l'),Rr=leg('r');
   const skel=new T.Skeleton(G,rest.map(r=>new T.Matrix4().makeTranslation(-r[0],-r[1],-r[2]))), I4=new T.Matrix4();
   const skin=skinOf(sex,o.skin||'#c68e66',o.face??n), dark=skin.k[1]==='a', asian=skin.k[1]==='s', hair=o.hair||'#1d1714', fv=o.face??(n%6);
-  let skinM=keep('s'+skin.k+(o.skin||''),()=>std({map:pic('skin_'+skin.k),color:skin.tint,roughness:.62})), own=null;
+  let skinM=keep('s'+skin.k+(o.skin||''),()=>std({map:pic('skin_'+skin.k),color:skin.tint,roughness:.62})), own=null, priv=false;
   const shape={heavy:Math.max(0,Math.min(1.2,o.build??0)),af:dark?.75+.12*(fv%3):fv===4?.35:0,as:asian?.85:fv===5?.4:0}, faces=[], outfit=[];
   const wear=(key,part,m,list,cast=true)=>{const g=geo(key,part);if(!g)return null;const q=new T.SkinnedMesh(g,m);q.bindMode='attached';q.bind(skel,I4);q.castShadow=cast;q.receiveShadow=cast;q.boundingSphere=g.boundingSphere;root.add(q);if(list)list.push(q);
     const dic=q.morphTargetDictionary||{};for(const k in shape)if(k in dic)q.morphTargetInfluences[dic[k]]=shape[k];if('smile' in dic)faces.push(q);return q;};
@@ -90,14 +90,25 @@ function person(o={}){
   /* tattoos are painted onto a private copy of the skin picture */
   function tattoo(list){
     const im=pic('skin_'+skin.k).image;if(!im.naturalWidth){Promise.all(waits).then(()=>tattoo(list));return;}
-    const S_=1024,c=own?own.map.image:document.createElement('canvas');c.width=c.height=S_;const g=c.getContext('2d');g.drawImage(im,0,0,S_,S_);
+    const S_=1024,c=priv?own.map.image:document.createElement('canvas');c.width=c.height=S_;const g=c.getContext('2d');g.drawImage(im,0,0,S_,S_);
     for(const t of list){const q=d.decal[t.at],e=t.i===undefined?q:q[t.i];if(!e)continue;const s=t.size/200*S_;g.save();g.setTransform(e[2]*s,-e[3]*s,e[4]*s,-e[5]*s,e[0]*S_,(1-e[1])*S_);g.rotate(t.turn||0);g.globalAlpha=t.alpha??.9;g.globalCompositeOperation='multiply';t.draw(g);g.restore();}
-    if(!own){own=skinM.clone();own.map=new T.CanvasTexture(c);own.map.colorSpace=T.SRGBColorSpace;own.map.anisotropy=4;skinM=own;skins.forEach(q=>q.material=own);}own.map.needsUpdate=true;
+    if(!priv){const m=skinM.clone();m.map=new T.CanvasTexture(c);m.map.colorSpace=T.SRGBColorSpace;m.map.anisotropy=4;priv=true;swap(m);}own.map.needsUpdate=true;
+  }
+  const swap=m=>{own?.dispose();own=m;skinM=m;skins.forEach(q=>{if(q)q.material=m;});};
+  let inkTex=null;
+  // finished work: the picture you inked is projected onto the skin from where you sat, so it follows the body in any pose
+  function wearInk(a){
+    inkTex?.dispose();inkTex=new T.CanvasTexture(a.canvas);inkTex.colorSpace=T.SRGBColorSpace;inkTex.anisotropy=4;const m=skinM.clone(),u={inkT:{value:inkTex},inkM:{value:a.m},inkP:{value:a.p},inkN:{value:a.n},inkD:{value:a.d},inkB:{value:D.bones.map(b=>a.on.test(b)?1:0)}};
+    m.customProgramCacheKey=()=>'ink';m.onBeforeCompile=s=>{Object.assign(s.uniforms,u);
+      s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vIP;varying vec3 vIN;varying float vIW;uniform float inkB['+D.bones.length+'];').replace('#include <beginnormal_vertex>','#include <beginnormal_vertex>\nvIN=objectNormal;').replace('#include <skinning_vertex>','vIP=transformed;vIW=skinWeight.x*inkB[int(skinIndex.x)]+skinWeight.y*inkB[int(skinIndex.y)]+skinWeight.z*inkB[int(skinIndex.z)]+skinWeight.w*inkB[int(skinIndex.w)];\n#include <skinning_vertex>');
+      s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vIP;varying vec3 vIN;varying float vIW;uniform sampler2D inkT;uniform mat4 inkM;uniform vec3 inkP;uniform vec3 inkN;uniform float inkD;')
+        .replace('#include <map_fragment>','#include <map_fragment>\nvec4 iq=inkM*vec4(vIP,1.);vec2 iu=iq.xy/iq.w*.5+.5;vec3 ic=texture2D(inkT,iu).rgb;float ik=smoothstep(.25,.5,vIW)*smoothstep(.02,.2,dot(normalize(vIN),inkN))*step(abs(dot(vIP-inkP,inkN)),inkD)*step(0.,iu.x)*step(iu.x,1.)*step(0.,iu.y)*step(iu.y,1.);diffuseColor.rgb*=mix(vec3(1.),ic,ik);');};
+    swap(m);
   }
   const clipB=o.clip?(()=>{const g=new T.Group();g.position.set(.045,-.1,.02);Al.hand.add(g);M.add(g,M.rbox(.012,.27,.2,.004),M.mat('#6b4a2c'),0,0,0);M.add(g,M.rbox(.006,.24,.17,.002),M.mat('#f1ece0'),.009,0,0);M.add(g,M.rbox(.02,.02,.06,.004),M.mat('#b9bec4',.3,.8),.01,.125,0);return g;})():null;
   let tool=null;if(o.gloves){tool=M.coil(Ar.hand,0,0,0);tool.scale.setScalar(1.1);tool.visible=false;}
-  const api={real:true,root,hips,waist,up,neck,head,L,R:Rr,Al,Ar,tool,faces,dim,sc,sex,decal:d.decal,rest:k=>B(k),dress,tattoo,outfit:'',face:.25,blink:R(1,4),phase:hash(n,11)*6,
-    char:{stride:R(.94,1.06),bounce:R(.7,1.4),sway:R(.6,1.5)*(sex==='f'?1.15:.9),arms:R(.75,1.15),lean:R(-.02,.04)},dispose(){skel.dispose();if(own){own.map.dispose();own.dispose();}}};
+  const api={real:true,root,hips,waist,up,neck,head,L,R:Rr,Al,Ar,tool,faces,dim,sc,sex,decal:d.decal,rest:k=>B(k),dress,tattoo,wearInk,skins:()=>skins.filter(Boolean),outfit:'',face:.25,blink:R(1,4),phase:hash(n,11)*6,
+    char:{stride:R(.94,1.06),bounce:R(.7,1.4),sway:R(.6,1.5)*(sex==='f'?1.15:.9),arms:R(.75,1.15),lean:R(-.02,.04)},dispose(){skel.dispose();inkTex?.dispose();if(own){if(priv)own.map.dispose();own.dispose();}}};
   dress(o.outfit||(o.sleeves?'long':'tee'));
   if(o.ink)tattoo(sleeve(o.inkSeed??n,o.gloves));
   return api;
