@@ -42,8 +42,8 @@ const UPGRADES=[
   {id:'chair',name:'Adjustable client chairs',cost:350,desc:'Clients feel pain 30% slower.'},
   {id:'lamp',name:'Magnifier lamp',cost:220,desc:'Stencil stays visible under ink and blood.'},
   {id:'auto',name:'Autoclave',cost:700,desc:'The shop gets dirty at half the speed.'},
-  {id:'sign',name:'Neon window sign',cost:600,desc:'More walk-ins.'},
-  {id:'lounge',name:'Waiting lounge',cost:900,desc:'Clients accept higher prices. Staff morale drops slower.'}
+  {id:'sign',name:'Neon window sign',cost:600,desc:'Lights up the window. More walk-ins.'},
+  {id:'lounge',name:'Waiting lounge',cost:900,desc:'Clients wait longer and accept higher prices. Staff morale drops slower.'}
 ];
 const PLACES_TO_RENT=[
   {name:'Back-room studio',rent:560,chairs:2,walk:.12,move:0},
@@ -57,8 +57,8 @@ const ADS=[
   {id:'expo',name:'Tattoo convention booth',cost:600,days:1,desc:'Followers and a burst of requests tomorrow. Better with strong reviews.'}
 ];
 const HELP=[
-  {id:'desk',name:'Receptionist',wage:90,desc:'Halves no-shows, reorders stock and can book requests for you.'},
-  {id:'cleaner',name:'Cleaner',wage:50,desc:'Cleans the shop every evening.'}
+  {id:'desk',name:'Receptionist',wage:90,desc:'Greets walk-ins, halves no-shows, reorders and shelves stock, and can book requests for you.'},
+  {id:'cleaner',name:'Cleaner',wage:50,desc:'Mops up around the shop all day.'}
 ];
 const GOALS=[
   {t:'Finish 5 tattoos',ok:s=>s.done>=5,pay:150},

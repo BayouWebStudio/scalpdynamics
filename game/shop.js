@@ -1,5 +1,6 @@
 'use strict';
-/* Running the studio: state, days, bookings, staff, marketing, stock and money. */
+/* The business: state, bookings, reviews, staff, marketing, stock, money and end of day.
+   world.js runs the live shop floor and calls in here when something happens. */
 const $=id=>document.getElementById(id);
 const rnd=(a,b)=>a+Math.random()*(b-a);
 const pick=a=>a[Math.random()*a.length|0];
@@ -14,9 +15,12 @@ const view=$('view');
 const KEY='steadyhand.v2', OVERDRAFT=-500, LIVING=80;
 function fresh(){return {cash:1500,day:1,slot:0,nid:1,done:0,count:0,my:.5,offset:true,fol:60,clean:85,prem:0,chairs:1,
   own:{},help:{},ads:{},stock:{needle:10,ppe:10,ink:10},coming:{},
-  leads:[],appts:[],staff:[],cands:[],reviews:[],folio:[],led:{},log:[],walkin:null,loan:0,goal:0,event:null};}
-let S=null, tab='today';
-try{S=JSON.parse(localStorage.getItem(KEY));}catch(e){}
+  leads:[],appts:[],staff:[],cands:[],reviews:[],folio:[],led:{},log:[],t:11,later:[],boxes:[],inspect:0,mute:false,loan:0,goal:0,event:null};}
+let S=null, tab='book';
+try{S=JSON.parse(localStorage.getItem(KEY));
+  if(S&&S.t===undefined){ // save from the turn-based version: carry on at the same time of day
+    S.t=11+S.slot*2;S.event=null;S.appts.forEach(a=>{if(a.day===S.day&&a.slot<S.slot)a.done=true;});for(const k in S.coming)S.boxes=(S.boxes||[]).concat(Array(S.coming[k]/10).fill(k));S.coming={};}
+}catch(e){}
 S=S?Object.assign(fresh(),S):null;
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S));}catch(e){}};
 
@@ -32,25 +36,33 @@ function isFree(id,day,slot,len=1){for(let i=0;i<len;i++)if(slot+i>3||apptAt(id,
 const skillOf=(a,style)=>a.id===0?S.my*100:a.skill[style];
 
 /* ---------- screens ---------- */
+// Full-screen panels cover the shop floor and pause it.
 function screen(html){
-  cancelAnimationFrame(raf);document.body.classList.add('session');
+  cancelAnimationFrame(raf);World.pause();document.body.classList.add('panel','session');closeSheet();
   view.innerHTML=html;view.scrollTop=0;header();
 }
 function header(){
-  $('hDay').textContent=`${dayName(S.day)}, day ${S.day} · ${TIMES[Math.min(S.slot,3)]}`;
+  $('hDay').textContent=`${dayName(S.day)} ${clock(S.t)}`;
   $('hRep').textContent=`★ ${rating().toFixed(1)}`;
   $('hCash').textContent=usd(S.cash);
 }
-const TABS={today:['Today',tabToday],book:['Bookings',tabBook],team:['Team',tabTeam],shop:['Shop',tabShop],money:['Money',tabMoney]};
+const TABS={floor:['Shop floor'],book:['Bookings',tabBook],team:['Team',tabTeam],shop:['Shop',tabShop],money:['Money',tabMoney]};
 function show(t=tab){
-  const same=t===tab, top=view.scrollTop; tab=t;
   if(S.event) return eventScreen();
+  if(t==='floor'){cancelAnimationFrame(raf);save();return World.open();}
+  const same=t===tab, top=view.scrollTop; tab=t;
   screen('');document.body.classList.remove('session');
   $('nav').innerHTML=Object.entries(TABS).map(([k,v])=>`<button data-t="${k}" class="${k===t?'on':''}">${v[0]}${k==='book'&&S.leads.length?` <b>${S.leads.length}</b>`:''}</button>`).join('');
   $('nav').querySelectorAll('button').forEach(b=>b.onclick=()=>show(b.dataset.t));
   TABS[t][1](); if(same)view.scrollTop=top; save();
 }
-const on=(attr,fn)=>view.querySelectorAll(`[data-${attr}]`).forEach(b=>b.onclick=()=>fn(b.dataset[attr]));
+const on=(attr,fn,root=view)=>root.querySelectorAll(`[data-${attr}]`).forEach(b=>b.onclick=()=>fn(b.dataset[attr]));
+// Small dialog over the shop floor.
+function sheet(html,setup){const b=$('sheet');b.innerHTML=html;b.hidden=false;setup(b);}
+function closeSheet(){$('sheet').hidden=true;}
+function toast(html){const d=document.createElement('div');d.innerHTML=html;const b=$('toasts');b.appendChild(d);while(b.children.length>3)b.firstChild.remove();setTimeout(()=>d.remove(),4200);}
+function note(html){S.log.push(html);toast(html);}
+const badge=()=>$('phone').innerHTML=`Phone${S.leads.length?` <b>${S.leads.length}</b>`:''}`;
 
 /* ---------- clients ---------- */
 function newLead(short){
@@ -75,17 +87,20 @@ function book(l,a,day,slot,price,dep){
 function openTimes(a,len){const out=[];for(let day=S.day;day<S.day+4;day++)for(let s=day===S.day?S.slot:0;s<4;s++)if(isFree(a,day,s,len))out.push([day,s]);return out;}
 
 function tabBook(){
+  const cell=(a,x)=>{const p=apptAt(a.id,S.day,x);return `<div class="${p?(p.done?'dn':'bk'):''}">${p?p.lead.name:'–'}</div>`;};
   view.innerHTML=`<h1>Bookings</h1>
+  <div class="sched" style="grid-template-columns:1.1fr repeat(4,1fr)"><div class="h">Today</div>${TIMES.map(t=>`<div class="h">${t}</div>`).join('')}${artists().map(a=>`<div class="nm">${a.name}</div>${TIMES.map((t,x)=>cell(a,x)).join('')}`).join('')}</div>
   <div class="card"><h2>Requests</h2>${S.leads.length?S.leads.map(l=>`<div class="item"><canvas class="pic" data-pic="${l.d}"></canvas><div><b>${l.name}</b> ${l.src}. Wants a ${wants(l)}.<div class="muted">${STYLES[design(l.d).style]} · ${design(l.d).len*2} hours · ${l.left>1?'waits until tomorrow':'last day to reply'}</div></div><button data-l="${l.id}">Reply</button></div>`).join(''):'<div class="muted">No one is waiting for a reply. New requests come in each morning; marketing brings more.</div>'}
   ${S.help.desk&&S.leads.length?'<button id="auto">Let the receptionist book them</button>':''}</div>
   <div class="card"><h2>Get more clients</h2>
   <div class="muted">${S.fol.toLocaleString('en-US')} followers · ${S.count} reviews. Both bring in requests.</div>
   ${ADS.map(a=>`<div class="item"><div><b>${a.name}</b><div class="muted">${a.desc}</div></div><button data-ad="${a.id}" ${S.ads[a.id]||S.cash<a.cost?'disabled':''}>${S.ads[a.id]?`${S.ads[a.id]} day${S.ads[a.id]>1?'s':''} left`:usd(a.cost)}</button></div>`).join('')}</div>
-  <div class="card"><h2>Portfolio</h2>${S.folio.length?`<div class="muted">Post a piece during a free slot (Today tab) to gain followers.</div><div class="folio">${S.folio.map(f=>`<div><img alt="Your ${f.name}" src="${f.img}"><span class="stars">${starStr(f.stars)}</span><div class="muted">${f.posted?'Posted':'Not posted'}</div></div>`).join('')}</div>`:'<div class="muted">Pieces you tattoo by hand appear here.</div>'}</div>
+  <div class="card"><h2>Portfolio</h2>${S.folio.length?`<div class="muted">${S.posted===S.day?'You posted today. Post again tomorrow.':'Post one piece a day to gain followers. Better work travels further.'}</div><div class="folio">${S.folio.map(f=>`<div><img alt="Your ${f.name}" src="${f.img}"><span class="stars">${starStr(f.stars)}</span>${f.posted?'<div class="muted">Posted</div>':`<button data-post="${f.id}" ${S.posted===S.day||!f.id?'disabled':''}>Post</button>`}</div>`).join('')}</div>`:'<div class="muted">Pieces you tattoo by hand appear here.</div>'}</div>
   <div class="card"><h2>Latest reviews</h2>${S.reviews.slice(0,6).map(r=>`<div class="item"><div><span class="stars">${starStr(r.stars)}</span> ${r.name}<div class="muted">“${r.text}” Tattooed by ${r.by==='You'?'you':r.by}</div></div></div>`).join('')||'<div class="muted">No reviews yet.</div>'}</div>`;
   view.querySelectorAll('[data-pic]').forEach(c=>thumb(c,design(c.dataset.pic)));
   on('l',id=>replyTo(S.leads.find(l=>l.id==id)));
   on('ad',id=>{const a=ADS.find(x=>x.id===id);money(-a.cost,'Marketing');S.ads[id]=a.days;show();});
+  on('post',id=>{const f=S.folio.find(x=>x.id==id);f.posted=true;S.posted=S.day;const n=Math.round((10+S.fol*.06)*Math.pow(f.stars/3,2)*rnd(.7,1.4));S.fol+=n;note(`You posted your ${f.name.toLowerCase()}: ${n} new followers.`);Sound.msg();checkGoal();show();});
   if($('auto'))$('auto').onclick=()=>{autoBook();show();};
 }
 function autoBook(){
@@ -97,7 +112,7 @@ function autoBook(){
     if(Math.random()<acceptChance(l,l.fair,true,best.t[0]-S.day)){book(l,best.a.id,best.t[0],best.t[1],l.fair,true);n++;}
     else S.leads=S.leads.filter(x=>x!==l);
   }
-  S.log=[`The receptionist booked ${n} client${n===1?'':'s'}.`];
+  note(`The receptionist booked ${n} client${n===1?'':'s'}.`);
 }
 function replyTo(l){
   const d=design(l.d); let who=artists().sort((a,b)=>skillOf(b,d.style)-skillOf(a,d.style))[0].id, when=null, dep=true, price=l.counter||l.fair;
@@ -131,42 +146,14 @@ function replyTo(l){
   })(l.counter?`They asked for ${usd(l.counter)}.`:'');
 }
 
-/* ---------- today ---------- */
-function tabToday(){
-  const mine=apptAt(0,S.day,S.slot), working=mine&&mine.slot<S.slot, g=GOALS[S.goal], w=S.walkin;
-  const free=artists().filter(a=>isFree(a.id,S.day,S.slot));
-  const cell=(a,s)=>{const p=apptAt(a.id,S.day,s);return `<div class="${s===S.slot?'now ':''}${p?(s<S.slot?'dn':'bk'):''}">${p?p.lead.name:'–'}</div>`;};
-  const post=S.folio.some(f=>!f.posted);
-  view.innerHTML=`<h1>${TIMES[S.slot]}, ${dayName(S.day)}</h1>
-  ${S.log.length?`<div class="card">${S.log.map(x=>`<div>${x}</div>`).join('')}</div>`:''}
-  <div class="sched" style="grid-template-columns:1.1fr repeat(4,1fr)"><div class="h"></div>${TIMES.map(t=>`<div class="h">${t}</div>`).join('')}${artists().map(a=>`<div class="nm">${a.name}</div>${TIMES.map((t,s)=>cell(a,s)).join('')}`).join('')}</div>
-  ${w?`<div class="card"><h2>Walk-in: ${w.name}</h2><div>Wants a ${wants(w)} right now and will pay ${usd(w.fair)}.</div><div class="row" style="flex-wrap:wrap">${free.map(a=>`<button data-walk="${a.id}" style="min-width:29%">${a.name}<div class="muted">${STYLES[design(w.d).style]} ${Math.round(skillOf(a,design(w.d).style))}</div></button>`).join('')}<button data-walk="no" style="min-width:29%">Turn away</button></div></div>`:''}
-  <div class="card"><h2>Your next two hours</h2>${working?`<div>You are still working on ${mine.lead.name}.</div><button class="primary" id="go">Continue</button>`
-   :mine?`<div>${mine.lead.name} is booked for a ${wants(mine.lead)}, ${usd(mine.price)}.</div><button class="primary" id="hand">Tattoo by hand</button><button id="quick">Skip the tattooing (skill ${Math.round(S.my*100)})</button><div class="muted">Tattooing by hand well raises your skill score and adds to your portfolio.</div>`
-   :`<div class="muted">No client booked. Choose what to do.</div>
-    <button data-do="clean">Clean the shop <span class="muted">(${Math.round(S.clean)}% clean)</span></button>
-    <button data-do="post" ${post?'':'disabled'}>Post your best new piece online</button>
-    ${S.staff.length?'<button data-do="mentor">Coach your artists</button>':''}
-    <button data-do="street">Hand out cards on the street</button>
-    <button data-do="wait">Just wait</button>`}</div>
-  ${g?`<div class="card"><div class="muted">Next goal, pays ${usd(g.pay)}</div><b>${g.t}</b></div>`:''}`;
-  on('walk',v=>{if(v!=='no'){S.appts.push({id:S.nid++,lead:w,artist:+v,day:S.day,slot:S.slot,len:1,price:w.fair,dep:0,noshow:false});}S.walkin=null;S.log=[];show();});
-  on('do',v=>runSlot(v));
-  if($('go'))$('go').onclick=()=>runSlot();
-  if($('hand'))$('hand').onclick=()=>{
-    if(mine.noshow)return runSlot();
-    startSession(forSession(mine.lead),mine.price,r=>runSlot(null,r));
-  };
-  if($('quick'))$('quick').onclick=()=>runSlot();
-}
+/* ---------- what happens to a booking ---------- */
 function useStock(items){
   let extra=0;
   for(const i of items){if(S.stock[i]>0)S.stock[i]--;else{money(-15,'Supplies');extra+=15;}}
-  if(extra)S.log.push(`<span class="bad">Out of stock. Emergency supplies cost ${usd(extra)}.</span>`);
+  if(extra)note(`<span class="bad">Out of stock. Emergency supplies cost ${usd(extra)}.</span>`);
 }
 function finish(p,a,r){
-  const l=p.lead;
-  if(p.noshow){S.log.push(`<span class="bad">${l.name} did not show up${p.dep?`. You keep the ${usd(p.dep)} deposit`:''}.</span>`);return;}
+  const l=p.lead; p.done=true;
   const steps=r?r.steps:null;
   useStock(steps?[steps.includes('needle')&&'needle',(steps.includes('gloves')||steps.includes('barrier'))&&'ppe',steps.includes('caps')&&'ink'].filter(Boolean):['needle','ppe','ink']);
   if(!r){
@@ -174,39 +161,34 @@ function finish(p,a,r){
     const infected=Math.random()<Math.max(0,(55-S.clean)/180), stars=starsFor(q+(S.clean-60)/800,infected);
     r={q,infected,stars,text:infected?'It got infected. Do not go here.':pick([['Awful. I am getting it covered up.'],['Not what I hoped for.','Shaky lines.'],['It’s fine.','Decent, nothing special.'],['Really nice work.','Healed well, happy with it.'],['Absolutely perfect.','Best tattoo I have.']][stars-1])};
   }else S.my=clamp(S.my*.75+r.q*.25);
-  const paid=(r.stars===1?Math.round(p.price*.4):p.price)-p.dep, tip=r.stars>=4?Math.round(p.price*(r.stars===5?.2:.1)):0;
+  const fee=r.stars===1?Math.max(p.dep,Math.round(p.price*.4)):p.price, paid=fee-p.dep, tip=r.stars>=4?Math.round(p.price*(r.stars===5?.2:.1)):0;
   money(paid,'Tattoos');if(tip)money(tip,'Tips');
   if(r.infected)money(-120,'Refunds');
   if(a.id!==0){money(-Math.round(p.price*a.cut),'Artist pay');a.worked=(a.worked||0)+p.len;const k=design(l.d).style;a.skill[k]=clamp(a.skill[k]+.5,0,98);}
   S.done++;S.clean=clamp(S.clean-(S.own.auto?2.5:5),0,100);
   S.fol+=Math.max(0,r.stars-2)*4;
   if(r.stars!==3||Math.random()<.5){S.count++;S.reviews.unshift({name:l.name,stars:r.stars,text:r.text,by:a.name});S.reviews.length=Math.min(S.reviews.length,30);}
-  if(r.img){S.folio.unshift({img:r.img,name:design(l.d).name,stars:r.stars,q:r.q});S.folio.length=Math.min(S.folio.length,9);}
-  S.log.push(`${a.name} finished ${l.name}’s ${design(l.d).name.toLowerCase()}. <span class="stars">${starStr(r.stars)}</span> ${usd(p.price)}${tip?` + ${usd(tip)} tip`:''}`);
+  if(r.img){S.folio.unshift({id:S.nid++,img:r.img,name:design(l.d).name,stars:r.stars,q:r.q});S.folio.length=Math.min(S.folio.length,9);}
+  note(`${a.name} finished ${l.name}’s ${design(l.d).name.toLowerCase()}. <span class="stars">${starStr(r.stars)}</span> ${r.stars===1?`They only paid ${usd(fee)}`:usd(fee)}${tip?` + ${usd(tip)} tip`:''}`);
+  checkGoal();
+  return {stars:r.stars,total:fee+tip};
 }
-function runSlot(activity,result){
-  S.log=[];
-  for(const a of artists()){const p=apptAt(a.id,S.day,S.slot);if(p&&p.slot===S.slot)finish(p,a,a.id===0?result:null);}
-  if(activity==='clean'){S.clean=clamp(S.clean+35,0,100);S.log.push('You scrubbed the shop down.');}
-  if(activity==='post'){const f=S.folio.filter(x=>!x.posted).sort((a,b)=>b.q-a.q)[0];f.posted=true;const n=Math.round((10+S.fol*.06)*Math.pow(f.stars/3,2)*rnd(.7,1.4));S.fol+=n;S.log.push(`You posted your ${f.name.toLowerCase()}: ${n} new followers.`);}
-  if(activity==='mentor'){S.staff.forEach(a=>{for(const k in a.skill)a.skill[k]=clamp(a.skill[k]+1.5,0,98);a.morale=clamp(a.morale+5,0,100);});S.log.push('You coached the team. Skills and morale went up.');}
-  if(activity==='street'){const hit=Math.random()<.55;S.fol+=6;if(hit)S.leads.push(newLead());S.log.push(hit?'Someone took a card and sent a request.':'A few people took cards. No request yet.');}
-  S.walkin=null;S.slot++;
-  if(S.slot>3)return closeDay();
-  rollWalkin();checkGoal();show('today');
+function noShow(p){p.done=true;note(`<span class="bad">${p.lead.name} did not show up${p.dep?`. You keep the ${usd(p.dep)} deposit`:''}.</span>`);save();}
+function gaveUp(p){ // waited too long for their appointment
+  p.done=true;if(p.dep)money(-p.dep,'Refunds');S.count++;S.reviews.unshift({name:p.lead.name,stars:1,text:'Waited forever and left.',by:p.artist?artist(p.artist).name:'You'});S.reviews.length=Math.min(S.reviews.length,30);
+  note(`<span class="bad">${p.lead.name} waited too long and left.</span>`);
 }
-function rollWalkin(){
-  const p=prem().walk+(S.own.sign?.15:0)+(S.ads.flyers?.25:0)+(rating()-3.5)*.05;
-  S.walkin=artists().some(a=>isFree(a.id,S.day,S.slot))&&Math.random()<p?newLead(true):null;
-}
-function checkGoal(){const g=GOALS[S.goal];if(g&&g.ok(S)){money(g.pay,'Goals');S.log.push(`<span class="good">Goal reached: ${g.t}. You earned ${usd(g.pay)}.</span>`);S.goal++;}}
+function walkInAppt(l,id){const p={id:S.nid++,lead:l,artist:id,day:S.day,slot:clamp(Math.floor((S.t-11)/2),0,3),len:1,price:l.fair,dep:0,noshow:false};S.appts.push(p);return p;}
+function inspection(){const ok=S.clean>=60;if(ok){S.fol+=25;note('Inspection passed. Word gets around: 25 new followers.');}else{money(-300,'Fines');note(`<span class="bad">The inspector found the shop only ${Math.round(S.clean)}% clean. You are fined $300.</span>`);}return ok;}
+const chairCost=()=>400+S.chairs*200;
+function buyChair(){money(-chairCost(),'Equipment');S.chairs++;}
+function checkGoal(){const g=GOALS[S.goal];if(g&&g.ok(S)){money(g.pay,'Goals');note(`<span class="good">Goal reached: ${g.t}. You earned ${usd(g.pay)}.</span>`);S.goal++;}}
 
 /* ---------- end of day ---------- */
 function closeDay(){
-  S.slot=4; const today=S.log; // past the last slot: nothing left today
+  World.pause();S.slot=4; const today=S.log; // past the last slot: nothing left today
   for(const h of HELP)if(S.help[h.id])money(-h.wage,'Wages');
   money(-LIVING,'Your living costs');
-  if(S.help.cleaner)S.clean=clamp(S.clean+30,0,100);
   if(S.loan>0){const pay=Math.min(115,S.loan);S.loan-=pay;money(-pay,'Loan');}
   if(S.day%7===0)money(-prem().rent,'Rent');
   for(const a of [...S.staff]){
@@ -216,31 +198,36 @@ function closeDay(){
   }
   const led=S.led[S.day]||{}, net=Object.values(led).reduce((a,b)=>a+b,0);
   // roll over to tomorrow before showing the report, so a reload cannot repeat the bills
-  S.day++;S.slot=0;S.log=[];S.appts=S.appts.filter(a=>a.day>=S.day);
+  S.day++;S.slot=0;S.t=11;S.log=[];S.appts=S.appts.filter(a=>a.day>=S.day);
   for(const d in S.led)if(d<S.day-14)delete S.led[d];
-  for(const k in S.coming)S.stock[k]+=S.coming[k];S.coming={};
+  for(const k in S.coming)for(let i=0;i<S.coming[k];i+=10)S.boxes.push(k);S.coming={};
+  if(S.moving){S.moving=false;S.prem++;}
   if(S.help.desk)for(const k in STOCK)if(S.stock[k]<8){money(-STOCK[k].cost,'Supplies');S.coming[k]=10;}
   S.leads.forEach(l=>l.left--);const lost=S.leads.filter(l=>l.left<=0).length;S.leads=S.leads.filter(l=>l.left>0);
   // Demand: reviews matter most, then followers, ads and each artist's own regulars.
-  let n=.8+Math.max(0,rating()-2.5)*(.7+Math.min(1,S.count/40))+Math.sqrt(S.fol)/14+(S.ads.online?2:0)+S.staff.length*.6;
+  let n=.8+Math.max(0,rating()-2.5)*(.7+Math.min(1,S.count/40))+Math.sqrt(S.fol)/14+(S.ads.online?2:0)+S.staff.length*.9+S.prem*1.3;
   if(S.ads.expo){n+=rating()*1.2;S.fol+=Math.round(60*rating());}
   for(const k in S.ads)if(--S.ads[k]<=0)delete S.ads[k];
-  n=Math.floor(n+Math.random());for(let i=0;i<n&&S.leads.length<14;i++)S.leads.push(newLead());
+  n=Math.floor(n+Math.random());
+  // about half write overnight, the rest during the day
+  const early=Math.ceil(n/2);for(let i=0;i<early&&S.leads.length<14;i++)S.leads.push(newLead());
+  S.later=Array.from({length:n-early},()=>rnd(11.5,17)).sort((a,b)=>a-b);
   if(S.day%3===1||!S.cands.length)newCands();
   const broke=S.cash<OVERDRAFT;
-  if(!broke){checkGoal();rollWalkin();S.event=Math.random()<.3&&S.day>3?pickEvent():null;}
+  S.inspect=0;
+  if(!broke){checkGoal();S.event=Math.random()<.3&&S.day>3?pickEvent():null;if(S.event&&S.event.k==='inspect'){S.event=null;S.inspect=rnd(13,17);}}
   if(broke){const d=S.done;S=null;try{localStorage.removeItem(KEY);}catch(e){}S=fresh();begin();
-    screen(`<h1>The bank closed your account</h1><div>You went past the ${usd(OVERDRAFT)} overdraft after ${d} tattoos.</div><button class="primary" id="ok">Open a new shop</button>`);$('ok').onclick=()=>show('today');return;}
+    screen(`<h1>The bank closed your account</h1><div>You went past the ${usd(OVERDRAFT)} overdraft after ${d} tattoos.</div><button class="primary" id="ok">Open a new shop</button>`);World.reset();$('ok').onclick=()=>show('floor');return;}
   save();
   screen(`<h1>Closed for the day</h1>${today.length?`<div class="card">${today.map(x=>`<div>${x}</div>`).join('')}</div>`:''}
   <div class="card"><table>${Object.entries(led).map(([k,v])=>`<tr><td>${k}</td><td>${usd(v)}</td></tr>`).join('')}<tr><td><b>Today’s result</b></td><td><b class="${net<0?'bad':'good'}">${usd(net)}</b></td></tr></table></div>
-  <div class="muted">${n} new request${n===1?'':'s'} for tomorrow.${lost?` ${lost} gave up waiting for a reply.`:''} Rent of ${usd(prem().rent)} is due ${(S.day-1)%7===6?'tomorrow evening':'Sunday evening'}.</div>
+  <div class="muted">${S.leads.length} message${S.leads.length===1?'':'s'} on your phone.${S.inspect?' Word is a health inspector is coming tomorrow, so keep the floor clean.':''}${lost?` ${lost} gave up waiting for a reply.`:''} Rent of ${usd(prem().rent)} is due ${(S.day-1)%7===6?'tomorrow evening':'Sunday evening'}.</div>
   <button class="primary" id="ok">Start ${dayName(S.day)}</button>`);
-  $('ok').onclick=()=>show('today');
+  World.reset();$('ok').onclick=()=>show('floor');
 }
 // Bookings of an artist who leaves go back to the request list, deposit refunded.
 function dropBookings(id){
-  for(const p of S.appts.filter(a=>a.artist===id&&(a.day>S.day||(a.day===S.day&&a.slot>=S.slot)))){if(p.dep)money(-p.dep,'Refunds');p.lead.left=2;S.leads.push(p.lead);}
+  for(const p of S.appts.filter(a=>a.artist===id&&!a.done&&(a.day>S.day||(a.day===S.day&&a.slot>=S.slot)))){if(p.dep)money(-p.dep,'Refunds');p.lead.left=2;S.leads.push(p.lead);}
   S.appts=S.appts.filter(a=>a.artist!==id);
 }
 
@@ -251,15 +238,12 @@ function pickEvent(){
 }
 function eventScreen(){
   const e=S.event, a=e.id&&artist(e.id); let t,b,c;
-  if(e.k==='inspect'){const ok=S.clean>=60;t='Health inspection';
-    b=ok?`The inspector found the shop ${Math.round(S.clean)}% clean and signed you off. Word gets around: 25 new followers.`:`The inspector found the shop only ${Math.round(S.clean)}% clean. You are fined $300. Keep it above 60%.`;
-    c=[['OK',()=>ok?S.fol+=25:money(-300,'Fines')]];}
-  else if(e.k==='leak'){t='The sink is leaking';b='A plumber wants $140. If you leave it, the shop gets filthy.';c=[['Pay $140',()=>money(-140,'Repairs')],['Leave it',()=>S.clean=clamp(S.clean-40,0,100)]];}
+  if(e.k==='leak'){t='The sink is leaking';b='A plumber wants $140. If you leave it, the shop gets filthy.';c=[['Pay $140',()=>money(-140,'Repairs')],['Leave it',()=>S.clean=clamp(S.clean-40,0,100)]];}
   else if(e.k==='press'){t='A local blog wants to feature you';b='They ask for a $90 sponsorship. You would gain followers, more if your reviews are good.';c=[['Pay $90',()=>{money(-90,'Marketing');S.fol+=Math.round(rating()*35);}],['No thanks',()=>{}]];}
   else if(a){t=`${a.name} wants a bigger cut`;b=`They take ${Math.round(a.cut*100)}% of each tattoo and ask for ${Math.round(a.cut*100)+5}%.`;c=[['Agree',()=>{a.cut+=.05;a.morale=clamp(a.morale+20,0,100);}],['Refuse',()=>a.morale=clamp(a.morale-25,0,100)]];}
-  else{S.event=null;return show();}
+  else{S.event=null;return show('floor');}
   screen(`<h1>${t}</h1><div>${b}</div>${c.map((x,i)=>`<button data-c="${i}" class="${i?'':'primary'}">${x[0]}</button>`).join('')}`);
-  on('c',i=>{c[i][1]();S.event=null;show('today');});
+  on('c',i=>{c[i][1]();S.event=null;show('floor');});
 }
 
 /* ---------- team ---------- */
@@ -275,7 +259,7 @@ function tabTeam(){
   const full=S.staff.length+1>=S.chairs;
   view.innerHTML=`<h1>Team</h1>
   <div class="card"><h2>Artists</h2><div class="item"><div><b>You</b><div class="muted">Skill ${Math.round(S.my*100)}, from your recent hands-on tattoos</div></div></div>
-  ${S.staff.map(a=>`<div class="item"><div><b>${a.name}</b> <span class="muted">takes ${Math.round(a.cut*100)}%</span><div class="muted">${skills(a)}</div><div class="${a.morale<35?'bad':'muted'}">Morale ${Math.round(a.morale)}%${a.morale<35?', may quit soon':''}</div></div><button data-fire="${a.id}">Let go</button></div>`).join('')}
+  ${S.staff.map(a=>`<div class="item"><div><b>${a.name}</b> <span class="muted">takes ${Math.round(a.cut*100)}%</span><div class="muted">${skills(a)}</div><div class="${a.morale<35?'bad':'muted'}">Morale ${Math.round(a.morale)}%${a.morale<35?', may quit soon':''}</div></div><button data-fire="${a.id}" ${World.artistBusy(a.id)?'disabled':''}>${World.artistBusy(a.id)?'Working':'Let go'}</button></div>`).join('')}
   <div class="muted">More than 3 slots of work a day wears artists down. A chair is needed for each one.</div></div>
   <div class="card"><h2>Looking for work</h2>${full?`<div class="muted">All ${S.chairs} chair${S.chairs>1?'s are':' is'} taken. Buy another in the Shop tab to hire.</div>`:''}
   ${S.cands.map(a=>`<div class="item"><div><b>${a.name}</b> <span class="muted">wants ${Math.round(a.cut*100)}% of each tattoo</span><div class="muted">${skills(a)}</div></div><button data-hire="${a.id}" ${full?'disabled':''}>Hire</button></div>`).join('')||'<div class="muted">New applicants come every few days.</div>'}</div>
@@ -289,16 +273,16 @@ function tabTeam(){
 
 /* ---------- shop ---------- */
 function tabShop(){
-  const p=prem(), nx=PLACES_TO_RENT[S.prem+1], chairCost=400+S.chairs*200;
+  const p=prem(), nx=PLACES_TO_RENT[S.prem+1];
   view.innerHTML=`<h1>${p.name}</h1>
   <div class="card"><div class="item"><div>Cleanliness<div class="bar"><i style="width:${S.clean}%;background:${S.clean<60?'#d0503f':'#6fae6f'}"></i></div><div class="muted">${Math.round(S.clean)}%. Inspectors want 60% or more; dirty shops cause infections.</div></div></div>
-  <div class="item"><div><b>Chairs: ${S.chairs} of ${p.chairs}</b><div class="muted">One per artist, including you.</div></div><button id="chair" ${S.chairs>=p.chairs||S.cash<chairCost?'disabled':''}>${S.chairs>=p.chairs?'Full':usd(chairCost)}</button></div>
-  ${nx?`<div class="item"><div><b>Move to a ${nx.name.toLowerCase()}</b><div class="muted">Room for ${nx.chairs} chairs, more walk-ins. Rent ${usd(nx.rent)} a week instead of ${usd(p.rent)}.</div></div><button id="move" ${S.cash<nx.move?'disabled':''}>${usd(nx.move)}</button></div>`:''}</div>
-  <div class="card"><h2>Supplies</h2><div class="muted">Each tattoo uses one of each. Boxes of 10 arrive the next morning.</div>
-  ${Object.entries(STOCK).map(([k,v])=>`<div class="item"><div><b>${v.name}</b><div class="${S.stock[k]<4?'bad':'muted'}">${S.stock[k]} left${S.coming[k]?`, ${S.coming[k]} arriving`:''}</div></div><button data-buy="${k}" ${S.cash<v.cost?'disabled':''}>${usd(v.cost)}</button></div>`).join('')}</div>
+  <div class="item"><div><b>Chairs: ${S.chairs} of ${p.chairs}</b><div class="muted">One per artist, including you.</div></div><button id="chair" ${S.chairs>=p.chairs||S.cash<chairCost()?'disabled':''}>${S.chairs>=p.chairs?'Full':usd(chairCost())}</button></div>
+  ${nx?`<div class="item"><div><b>Move to a ${nx.name.toLowerCase()}</b><div class="muted">Room for ${nx.chairs} chairs, more walk-ins. Rent ${usd(nx.rent)} a week instead of ${usd(p.rent)}. You move overnight.</div></div><button id="move" ${S.moving||S.cash<nx.move?'disabled':''}>${S.moving?'Tonight':usd(nx.move)}</button></div>`:''}</div>
+  <div class="card"><h2>Supplies</h2><div class="muted">Each tattoo uses one of each. Boxes of 10 arrive at the door the next morning; carry them to the shelf.</div>
+  ${Object.entries(STOCK).map(([k,v])=>`<div class="item"><div><b>${v.name}</b><div class="${S.stock[k]<4?'bad':'muted'}">${S.stock[k]} left${S.coming[k]?`, ${S.coming[k]} arriving tomorrow`:''}${S.boxes.includes(k)?', a box by the door':''}</div></div><button data-buy="${k}" ${S.cash<v.cost?'disabled':''}>${usd(v.cost)}</button></div>`).join('')}</div>
   <div class="card"><h2>Equipment</h2>${UPGRADES.map(u=>`<div class="item"><div><b>${u.name}</b><div class="muted">${u.desc}</div></div><button data-u="${u.id}" ${S.own[u.id]||S.cash<u.cost?'disabled':''}>${S.own[u.id]?'Owned':usd(u.cost)}</button></div>`).join('')}</div>`;
-  $('chair').onclick=()=>{money(-chairCost,'Equipment');S.chairs++;show();};
-  if($('move'))$('move').onclick=()=>{money(-nx.move,'Moving');S.prem++;checkGoal();show();};
+  $('chair').onclick=()=>{buyChair();show();};
+  if($('move'))$('move').onclick=()=>{money(-nx.move,'Moving');S.moving=true;show();};
   on('buy',k=>{money(-STOCK[k].cost,'Supplies');S.coming[k]=(S.coming[k]||0)+10;show();});
   on('u',id=>{money(-UPGRADES.find(u=>u.id===id).cost,'Equipment');S.own[id]=true;show();});
 }
@@ -314,13 +298,12 @@ function tabMoney(){
   <div class="card"><h2>Bank loan</h2>${S.loan>0?`<div>You owe ${usd(S.loan)}, paid at $115 a day.</div>`:'<div>Borrow $2,000 and repay $2,300 at $115 a day.</div><button id="loan">Take the loan</button>'}</div>
   <div class="muted">${S.done} tattoos finished so far.</div><button id="reset">Start over with a new shop</button>`;
   if($('loan'))$('loan').onclick=()=>{money(2000,'Loan');S.loan=2300;show();};
-  $('reset').onclick=e=>{if(!e.target.dataset.sure){e.target.dataset.sure=1;e.target.textContent='Tap again to erase this shop';return;}S=fresh();begin();show('today');};
+  $('reset').onclick=e=>{if(!e.target.dataset.sure){e.target.dataset.sure=1;e.target.textContent='Tap again to erase this shop';return;}S=fresh();begin();World.reset();show('floor');};
 }
 
 /* ---------- start ---------- */
 function begin(){
   for(let i=0;i<3;i++)S.leads.push(newLead());
-  newCands();S.log=['Welcome to your studio. Three people have written in: answer them in Bookings.'];S.walkin=newLead(true);
+  newCands();
 }
 if(!S){S=fresh();begin();}
-show('today');

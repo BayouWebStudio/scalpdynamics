@@ -170,7 +170,7 @@ function tattoo(){
   let last=performance.now();
   (function loop(now){
     const dt=Math.min(.1,(now-last)/1000||.016);last=now;
-    step(dt);draw();
+    step(dt);draw();Sound.buzz(!!k.down);
     const ratio=k.down?k.down.speed/ideal():0;
     $('mPain').style.width=k.pain*100+'%';$('mPain').style.background=k.pain>.7?'#d0503f':'#e2b866';
     $('mInk').style.width=k.ink*100+'%';
@@ -201,6 +201,7 @@ function tattoo(){
 
 /* ---------- results ---------- */
 function results(sc,art){
+  Sound.buzz(false);
   const c=job.c;
   const q=sc.lines*.22+sc.clean*.2+sc.pace*.12+sc.shading*.18+sc.skin*.12+sc.place*.08+sc.hygiene*.08;
   const infected=Math.random()<(1-sc.hygiene)*.7;
