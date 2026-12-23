@@ -3,7 +3,7 @@
    onDone gets {q, stars, infected, text, img, cream, art} and shop.js handles the money.
    The skin you work on is a picture of the client's own 3D body (closeup.js); body.js draws a flat stand-in if 3D is missing. */
 let job=null, raf=0;
-function startSession(c,price,onDone){job={c,price,onDone,real:false};try{job.real=!!(c.look&&Closeup.open(c.look,c.part.name,c.side));}catch(e){console.warn('flat skin',e);}tray();}
+function startSession(c,price,onDone){job={c,price,onDone,real:false};try{job.real=!!(c.look&&Closeup.open(c.look,c.part.name,c.side));}catch(e){console.warn('flat skin',e);}setUp(c.kit);}
 
 function thumb(cv,d,color){
   const g=cv.getContext('2d'); cv.width=cv.height=200; g.strokeStyle='#1b1714'; g.lineWidth=4; g.lineCap=g.lineJoin='round';
@@ -11,32 +11,16 @@ function thumb(cv,d,color){
 }
 const seen=k=>{S.seen=S.seen||{};if(S.seen[k])return true;S.seen[k]=1;return false;};   // first-time tips
 
-/* ---------- setup: read the client, choose your tools ---------- */
-const NEEDLES=[
-  {n:'Fine',tip:3,style:'fine',w:.7,tol:.85,pain:.85,d:'Thin and gentle. Shows every wobble.'},
-  {n:'Medium',tip:7,style:'black',w:1.05,tol:1,pain:1,d:'Solid all-round line.'},
-  {n:'Bold',tip:14,style:'trad',w:1.6,tol:1.15,pain:1.25,d:'Thick and forgiving. Hurts more.'}];
-const CLUES={fine:['Keep it thin and delicate, please.','I want it subtle, barely-there lines.'],black:['Clean, solid lines. Not too heavy.','Something in between, crisp but not chunky.'],trad:['Old-school, with nice thick outlines.','Make the outline chunky so it lasts.']};
+/* ---------- setup: the kit was packed on the shop floor (prep.js) ---------- */
 // how dark each part of the shading should end up. v: 0 at the top of the design, 1 at the bottom
 const FINISH={
   trad:{n:'solid colour',ask:c=>`Pack it solid with ${c}.`,tip:'Solid colour: go slowly and fill every gap.',t:()=>3.6},
   black:{n:'a fade',ask:c=>`Shade it in ${c}, dark at the bottom and fading out toward the top.`,tip:'A fade: slow at the bottom, quick flicks toward the top.',t:v=>.8+3*v},
   fine:{n:'a light wash',ask:c=>`Just a light wash of ${c}.`,tip:'A light wash: move quickly and don’t go over it twice.',t:()=>1.25}};
 const face=()=>job.real?`<canvas class="face" width="160" height="160" aria-label="${job.c.name}’s face"></canvas>`:BODY.map(job.c.part.name);
-function tray(){
-  const c=job.c; let needle=-1,col=-1,cream=false; const fin=FINISH[c.d.style]||FINISH.black;
-  const clue=(CLUES[c.d.style]||CLUES.black)[c.d.name.length%2];
-  screen(`<h2>Set up for ${c.name}</h2><div class="card" style="flex-direction:row;align-items:center">${face()}<div><div>“${clue} ${fin.ask(COLOURS[c.col].n)}”</div><div class="muted">${c.nerve.n} Tattooing the ${c.part.name} ${c.part.pain>1.2?'hurts a lot':'is not too painful'}.</div></div></div>
-  <div>Which needle?</div><div class="row">${NEEDLES.map((n,i)=>`<button data-n="${i}"><svg viewBox="0 0 60 16" width="60" height="16" aria-hidden="true"><path d="M4 10 Q18 2 30 8 T56 7" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="${[1.3,3,6][i]}"/></svg><br>${n.n}<div class="muted">${n.d}</div></button>`).join('')}</div>
-  <div>Which ink for the shading?</div><div class="row">${COLOURS.map((k,i)=>`<button class="swatch" data-k="${i}" aria-label="${k.n}"><i style="background:${k.c}"></i></button>`).join('')}</div>
-  <button id="cream"></button>
-  <button class="primary" id="ok" disabled>Prepare the skin</button>`);
-  const upd=()=>{view.querySelectorAll('[data-n]').forEach(b=>b.classList.toggle('on',+b.dataset.n===needle));view.querySelectorAll('[data-k]').forEach(b=>b.classList.toggle('on',+b.dataset.k===col));
-    $('cream').classList.toggle('on',cream);$('cream').innerHTML=`Numbing cream: ${cream?'yes, $12':'no'}<div class="muted">Pain builds much slower, but the ink takes slower too</div>`;$('ok').disabled=needle<0||col<0;};
-  on('n',v=>{needle=+v;upd();});on('k',v=>{col=+v;upd();});$('cream').onclick=()=>{cream=!cream;upd();};upd();
-  if(job.real){Closeup.size(200,200);const g=view.querySelector('.face').getContext('2d'),nv=job.c.nerve.m;let n=0;(function loop(now){raf=requestAnimationFrame(loop);if(n++%3===0)Closeup.face(g,160,nv<1?.7:nv>1.3?-.35:.2,{hurt:0,talk:now%6000<2600},now/1000);})(performance.now());}
-  $('ok').onclick=()=>{job.needle=NEEDLES[needle];job.color=COLOURS[col].c;job.cream=cream;job.fin=fin;
-    const diff=Math.abs(needle-NEEDLES.findIndex(n=>n.style===c.d.style));job.needleScore=[1,.55,.15][diff];job.colourScore=col===c.col?1:.2;scrub();};
+function setUp(q){ // q: the packed kit plus how well it matches the order
+  job.needle=NEEDLES[q.tray.needle];job.color=COLOURS[q.tray.col].c;job.cream=q.tray.cream;job.fin=FINISH[job.c.d.style]||FINISH.black;job.size=SIZES[q.stencil].k;
+  job.needleScore=q.match.needle;job.colourScore=q.match.colour;job.sizeScore=q.match.size;job.risk=q.risk;scrub();
 }
 
 /* ---------- canvas helpers ---------- */
@@ -157,7 +141,7 @@ function place(){
   <input type="range" id="rot" aria-label="Tilt" min="-45" max="45" value="0">
   <button class="primary" id="ok">Looks good, start lining</button>`);
   const cv=$('cv'), g=setStage(cv), sk=makeSkin(), skin=cleanSkin(sk);
-  const p={x:sk.cx+rnd(-30,30),y:H/2+rnd(-40,40),a:0,s:sk.s};
+  const p={x:sk.cx+rnd(-30,30),y:H/2+rnd(-40,40),a:0,s:sk.s*job.size};
   const draw=()=>{put(g,skin);const s=placed(job.c.d,matrix(p));g.lineCap=g.lineJoin='round';g.strokeStyle=stencilInk(.95);g.lineWidth=2.2;s.line.forEach(q=>g.stroke(q));};
   let drag=null;
   cv.onpointerdown=e=>{cv.setPointerCapture(e.pointerId);drag={x:e.offsetX-p.x,y:e.offsetY-p.y};};
@@ -384,7 +368,7 @@ function tattoo(){
     const tone=mean(fill,q=>q.n<.25?0:1-clamp((Math.abs(q.n-q.t)-.45-.2*q.t)/(.75*q.t+.7))), steady=k.shakyN?1-clamp((k.shaky/k.shakyN-.1)/.4):0, clean=k.total?clamp(k.acc/k.total*1.03):0;
     results({lines:cover,clean:cover*clean,steady:cover*steady,pulls:pulls.length?pulls.filter(q=>q.single).length/pulls.length:0,pace:k.paceN?cover*k.pace/k.paceN:0,
       shading:clamp(tone*1.06)*(!fill.length?1:k.shTotal?clamp(1-Math.max(0,k.shOut/k.shTotal-.08)*1.2):0), skin:clamp(1-k.blow.length*.12-k.over/400),
-      place:job.placeScore, hygiene:job.hyg, needle:job.needleScore, colour:job.colourScore, comfort:clamp(1-k.agony/22-k.jolts*.14+(job.kind||0)*.06-(job.rude||0)*.08)},
+      place:job.placeScore, size:job.sizeScore, hygiene:Math.max(0,job.hyg-job.risk*1.6), needle:job.needleScore, colour:job.colourScore, comfort:clamp(1-k.agony/22-k.jolts*.14+(job.kind||0)*.06-(job.rude||0)*.08)},
       {ink,shade,skin,blow:k.blow,slips:k.slips,miss:line.filter(q=>!q.hit),patch:fill.filter(q=>q.n<q.t*.45),dark:fill.filter(q=>q.n>q.t*1.7+.6)});
   };
   // what the client asked for, kept beside the work while shading
@@ -393,19 +377,19 @@ function tattoo(){
 }
 
 /* ---------- results ---------- */
-const WEIGHT={lines:.18,clean:.13,steady:.09,pulls:.04,pace:.08,shading:.17,skin:.07,place:.06,hygiene:.05,needle:.04,colour:.05,comfort:.04};
+const WEIGHT={lines:.18,clean:.13,steady:.09,pulls:.04,pace:.08,shading:.17,skin:.06,place:.05,size:.02,hygiene:.05,needle:.04,colour:.05,comfort:.04};
 const ADVICE={ // good, bad
   lines:['The outline is complete','Parts of the outline are missing. Trace until the button says 100%'],clean:['Lines sit right on the stencil','Lines wander off the stencil. Zoom in for tight spots'],steady:['A steady hand: smooth lines','The lines shake. Zoom in, and move at one even speed'],pulls:['Long, single pulls','Lines were restarted a lot. Try to pull each one in one go'],
   pace:['Steady hand speed','Uneven hand speed. Keep the speed bar green'],shading:['Shading has the right tone','Shading tone is off. Slow makes it dark, quick keeps it light'],skin:['The skin is in good shape','The skin took a beating. Don’t rest the needle in one spot'],
-  place:['Placed right where they asked','It is not where they asked for it'],hygiene:['Spotless prep','Foam and hair were left on the skin'],needle:['The right needle for the style','A different needle would suit this style'],colour:['The colour they asked for','That is not the colour they asked for'],comfort:['Kept the client calm','It hurt more than it had to. Take breaks, talk, and lift before a flinch']};
+  place:['Placed right where they asked','It is not where they asked for it'],size:['The size they asked for','Not the size they asked for'],hygiene:['Spotless prep','Prep was not clean: wash your hands, wipe the chair and shave all the foam off'],needle:['The right needle for the style','A different needle would suit this style'],colour:['The colour they asked for','That is not the colour they asked for'],comfort:['Kept the client calm','It hurt more than it had to. Take breaks, talk, and lift before a flinch']};
 function results(sc,art){
   Sound.buzz(false);
   const c=job.c, p=job.at;
   const q=Object.keys(WEIGHT).reduce((s,k)=>s+sc[k]*WEIGHT[k],0);
-  const infected=Math.random()<Math.max(0,.95-sc.hygiene)*.7+Math.max(0,(55-S.clean)/250);
+  const infected=Math.random()<Math.max(0,.95-job.hyg)*.7+job.risk+Math.max(0,(55-S.clean)/250);
   // hands-on work is judged harder than a quick session: five stars has to be earned
   let stars=clamp((q>=.9?5:q>=.79?4:q>=.64?3:q>=.46?2:1)-(infected?2:0),1,5);
-  if(Math.min(sc.lines,sc.clean,sc.steady,sc.place,sc.hygiene,sc.needle,sc.colour,sc.shading)<.6) stars=Math.min(stars,4); // one real flaw rules out a perfect review
+  if(Math.min(sc.lines,sc.clean,sc.steady,sc.place,sc.size,sc.hygiene,sc.needle,sc.colour,sc.shading)<.6) stars=Math.min(stars,4); // one real flaw rules out a perfect review
   const hand=Math.min(sc.clean,sc.steady);if(hand<.85)stars=Math.min(stars,hand<.5?2:hand<.72?3:4);if(sc.shading<.4)stars=Math.min(stars,3); // shaky work never gets a glowing review
   if(sc.lines<.85)stars=Math.min(stars,sc.lines<.6?2:3); // an unfinished outline is never a great tattoo
   const text=infected?'It got infected. Do not go here.'
@@ -413,12 +397,13 @@ function results(sc,art){
     :sc.skin<.6?'The ink has spread under my skin in places.'
     :sc.place<.6?'Nice work, but that is not where I asked for it.'
     :sc.colour<.6?`Good work, but I asked for ${COLOURS[c.col].n}.`
+    :sc.size<.6?'Lovely, but it is not the size I asked for.'
     :sc.needle<.6?'The lines are not the thickness I described.'
     :sc.shading<.5?`I asked for ${job.fin.n}. This is not that.`
     :Math.min(sc.clean,sc.steady)<.75?'Kind of wobbly up close.'
     :sc.comfort<.5?'Looks good, but that was a rough few hours.'
     :stars===5?(job.kind>1?'Unreal work, and so kind while I was nervous.':'Unreal. Crisp lines and exactly where I wanted it.'):'Pretty happy with it.';
-  const rows=[['Outline coverage','lines'],['Line accuracy','clean'],['Steady hand','steady'],['Single pulls','pulls'],['Hand speed','pace'],['Shading tone','shading'],['Skin condition','skin'],['Placement','place'],['Skin prep','hygiene'],['Needle choice','needle'],['Ink colour','colour'],['Client comfort','comfort']];
+  const rows=[['Outline coverage','lines'],['Line accuracy','clean'],['Steady hand','steady'],['Single pulls','pulls'],['Hand speed','pace'],['Shading tone','shading'],['Skin condition','skin'],['Placement','place'],['Size','size'],['Skin prep','hygiene'],['Needle choice','needle'],['Ink colour','colour'],['Client comfort','comfort']];
   const rank=Object.keys(WEIGHT).filter(k=>k!=='shading'||c.d.fill.length).sort((a,b)=>WEIGHT[a]*(1-sc[a])-WEIGHT[b]*(1-sc[b])), good=rank.filter(k=>sc[k]>=.8).sort((a,b)=>WEIGHT[b]*sc[b]-WEIGHT[a]*sc[a]).slice(0,2), bad=rank.filter(k=>sc[k]<.8).slice(-2).reverse();
   screen(`<h2><span class="stars">${starStr(stars)}</span></h2><div>${c.name}: “${text}”</div>
   <div class="stage reveal"><canvas id="cv"></canvas><div id="cap"></div></div>

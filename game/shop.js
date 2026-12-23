@@ -22,7 +22,7 @@ const KEY='steadyhand.v2', OVERDRAFT=-500, LIVING=80;
 const lookOf=v=>{const{name,style,...l}=VIBES[v];return {...l,vibe:v};};
 function fresh(){return {cash:1500,day:1,slot:0,nid:1,done:0,count:0,my:.5,hand:1,fol:60,clean:85,prem:0,chairs:1,
   own:{},help:{},ads:{},stock:{needle:10,ppe:10,ink:10},coming:{},
-  leads:[],appts:[],staff:[],cands:[],reviews:[],folio:[],led:{},log:[],t:11,later:[],boxes:[],inspect:0,visit:0,mute:false,tut:0,
+  leads:[],appts:[],staff:[],cands:[],reviews:[],folio:[],led:{},log:[],t:11,later:[],boxes:[],wiped:false,washed:false,inspect:0,visit:0,mute:false,tut:0,
   name:'Steady Hand',sign:'script',look:lookOf('parlour'),decor:[],custom:[],me:{skin:'#b97e58',hair:'#1d1714',style:'mohawk',shirt:'#24262b',apron:'#8a3b32',beard:true},loan:0,goal:0,event:null};}
 let S=null, tab='book';
 try{S=JSON.parse(localStorage.getItem(KEY));
@@ -167,11 +167,12 @@ function useStock(items){
 }
 function finish(p,a,r){
   const l=p.lead; p.done=true;
-  if(r&&r.cream)money(-12,'Supplies');
+  if(p.kit?p.kit.tray.cream:r&&r.cream)money(-12,'Supplies');
   useStock(['needle','ppe','ink']);
   if(!r){
-    const q=a.id===0?S.my*.95+rnd(-.08,.08):.3+a.skill[design(l.d).style]*.006+(a.morale-60)/500+rnd(-.1,.1);
-    const infected=Math.random()<Math.max(0,(55-S.clean)/180)+(a.scratcher?.12:0), stars=starsFor(q+(S.clean-60)/800,infected);
+    const kit=a.id===0&&p.kit, off=kit?(1-kit.match.needle)*.12+(1-kit.match.colour)*.16+(1-kit.match.size)*.1:0; // a wrong tray shows in quick sessions too
+    const q=a.id===0?S.my*.95+rnd(-.08,.08)-off:.3+a.skill[design(l.d).style]*.006+(a.morale-60)/500+rnd(-.1,.1);
+    const infected=Math.random()<Math.max(0,(55-S.clean)/180)+(a.scratcher?.12:0)+(kit?kit.risk:0), stars=starsFor(q+(S.clean-60)/800,infected);
     r={q,infected,stars,text:infected?'It got infected. Do not go here.':a.scratcher&&stars<3?pick([`${a.name} had no idea what they were doing.`,'My little cousin draws straighter lines.','How does this person have a job? Paying to get it covered.','Blown out, crooked and it hurt like hell.']):pick([['Awful. I am getting it covered up.'],['Not what I hoped for.','Shaky lines.'],['It’s fine.','Decent, nothing special.'],['Really nice work.','Healed well, happy with it.'],['Absolutely perfect.','Best tattoo I have.']][stars-1])};
   }else S.my=clamp(S.my*.75+r.q*.25);
   const fee=r.stars===1?Math.max(p.dep,Math.round(p.price*.4)):p.price, paid=fee-p.dep, tip=r.stars>=4?Math.round(p.price*((r.stars===5?.2:.1)+decorCount()*.01)):0;

@@ -65,6 +65,7 @@ const UPGRADES=[
   {id:'lamp',name:'Magnifier lamp',cost:220,desc:'Stencil stays visible under ink and blood.'},
   {id:'auto',name:'Autoclave',cost:700,desc:'The shop gets dirty at half the speed.'},
   {id:'sign',name:'Neon window sign',cost:600,desc:'Lights up the window. More walk-ins.'},
+  {id:'trolley',name:'Supply trolley with stencil printer',cost:380,desc:'Pack the tray and print the stencil right at your chair. Much less walking.'},
   {id:'lounge',name:'Waiting lounge',cost:900,desc:'Clients wait longer and accept higher prices. Staff morale drops slower.'}
 ];
 const PLACES_TO_RENT=[
@@ -80,7 +81,8 @@ const ADS=[
 ];
 const HELP=[
   {id:'desk',name:'Receptionist',wage:90,desc:'Greets walk-ins, halves no-shows, reorders and shelves stock, and can book requests for you.'},
-  {id:'cleaner',name:'Cleaner',wage:50,desc:'Mops up around the shop all day.'}
+  {id:'cleaner',name:'Cleaner',wage:50,desc:'Mops up around the shop all day.'},
+  {id:'helper',name:'Apprentice',wage:70,desc:'Wipes your chair, packs your tray and prints the stencil. Sometimes grabs the wrong ink, so check. You still wash your own hands.'}
 ];
 const GOALS=[
   {t:'Finish 5 tattoos',ok:s=>s.done>=5,pay:150},

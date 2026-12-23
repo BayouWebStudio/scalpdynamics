@@ -101,6 +101,8 @@ const kinds={
     a.leanW=mix(a.leanW||0,o.leanIn||0,damp(8,dt));},
   mop(o,a,t){const w=t*4.6,s=Math.sin(w),c=Math.cos(w);stand(o,{...a,v:0,turn:0,act:null},t,0);o.hx=s*.05;o.hy=.79;o.ux=.26;o.uy=-s*.2;o.nx=.3;o.ny=s*.2;foot(o,'l',-.16,0,.1);foot(o,'r',.16,0,-.06);
     placeMop(a.p,s*.33,.03,.62+.05*c*c,.02+s*.06,1.16,.2);touch(o,'A',...along(.97));touch(o,'B',...along(.66));palm(o,'A',1,-.4,0);palm(o,'B',-1,0,.2);o.Ac=o.Bc=1;},
+  wash(o,a,t,dt){const K=1.12/a.p.sc,r=t*8,s=Math.sin(r),c=Math.cos(r);a.v=0;stand(o,a,t,dt);o.ux+=.24;o.nx+=.42;touch(o,'A',-.045+.02*s,1.06*K+.018*c,.43);touch(o,'B',.045+.02*s,1.07*K-.018*c,.44);palm(o,'A',1,0,0);palm(o,'B',-1,0,0);o.Ac=.25;o.Bc=.35;},
+  wipe(o,a,t,dt){const K=1.12/a.p.sc,s=Math.sin(t*6),c=Math.cos(t*6),far=.5+.14*Math.sin(t*1.7);a.v=0;stand(o,a,t,dt);o.ux+=.62;o.nx+=.05;touch(o,'A',-.08+.17*s,.66*K,far+.07*c);down(o,'A',.12);touch(o,'B',.24,.78*K,.42);down(o,'B',.15);o.towel=true;},
   // seated on the stool, leaning over the client; a.skin is the skin being worked on
   work(o,a,t){const p=a.p,s=a.skin,cyc=(t+p.phase)%7.4,wipe=ease((cyc-5)/.35)*ease((7.2-cyc)/.35),b=Math.sin(t*1.6+p.phase),K=1.12/p.sc;o.hy=.6*K;
     let x=0,y=.72,z=.62;if(s){const dx=s.x-a.vx,dz=s.z-a.vz,c=Math.cos(a.ry),n=Math.sin(a.ry);x=cl((dx*c-dz*n)/p.sc,-.4,.4);z=cl((dx*n+dz*c)/p.sc,.35,.9);y=s.y/p.sc;}
@@ -126,7 +128,7 @@ const kinds={
   admire(o,a,t,dt){a.v=0;stand(o,a,t,dt);const w=Math.sin(a.kindT*2.6);reach(o,'A',-.03+w*.03,.4,.31);reach(o,'B',.12,.3,.24);o.Ac=.1;o.nx=.32;o.ny=-.12+w*.15;o.nz=w*.1;},
   angry(o,a,t,dt){a.v=0;stand(o,a,t,dt);const u=a.kindT,h=Math.sin(u*9);reach(o,'A',-.38,.42+h*.07,.2);reach(o,'B',.38,.42-h*.07,.2);palm(o,'A',.4,1,0);palm(o,'B',-.4,1,0);o.Ac=o.Bc=.15;o.ux=.1;o.ny=.4*Math.sin(u*11);o.nx=.05;}
 };
-const FADE={sit:.55,chair:.7,work:.5,stand:.32,cheer:.2,angry:.2,admire:.35,mop:.3,desk:.4};
+const FADE={sit:.55,chair:.7,work:.5,stand:.32,cheer:.2,angry:.2,admire:.35,mop:.3,desk:.4,wash:.3,wipe:.35};
 
 // turn the machine in the hand so the needle meets the skin; the coils sit back over the hand
 const TIP=.169, HOLD=new T.Vector3(0,-.27,.01), GRIP=new T.Vector3(-.03,-.115,.045), aimV=new T.Vector3(), aimD=new T.Vector3(), aimZ=new T.Vector3(), aimX=new T.Vector3();
@@ -154,7 +156,7 @@ function animate(a,kind,t,dt){
   const o=p.next,q=p.now;o.d=p.dim;for(const k of KEYS)o[k]=0;o.Ac=o.Bc=.3;o.qA.identity();o.qB.identity();o.phone=o.towel=false;o.leanIn=0;o.boxY=1;if(p.mop)p.mop.visible=false;
   kinds[kind](o,a,t,dt);
   // heads follow whatever is interesting
-  let ly=0,lu=0;if(a.eye&&!o.phone&&kind!=='work'&&kind!=='mop'&&kind!=='cheer'){const d=wrap(Math.atan2(a.eye.x-a.vx,a.eye.z-a.vz)-a.ry);if(Math.abs(d)<1.9)ly=cl(d,-1.05,1.05);}
+  let ly=0,lu=0;if(a.eye&&!o.phone&&kind!=='work'&&kind!=='mop'&&kind!=='wash'&&kind!=='wipe'&&kind!=='cheer'){const d=wrap(Math.atan2(a.eye.x-a.vx,a.eye.z-a.vz)-a.ry);if(Math.abs(d)<1.9)ly=cl(d,-1.05,1.05);}
   a.look+=(ly-a.look)*damp(6,dt);o.ny=cl(o.ny*(1-.7*Math.min(1,Math.abs(a.look)*3))+a.look*(kind==='chair'?.6:.85),-1.2,1.2);if(kind!=='chair')o.uy+=a.look*.15;
   const w=ease(a.fade);for(const k of KEYS)q[k]=w>=1?o[k]:mix(p.from[k],o[k],w);if(w>=1){q.qA.copy(o.qA);q.qB.copy(o.qB);}else{q.qA.slerpQuaternions(p.from.qA,o.qA,w);q.qB.slerpQuaternions(p.from.qB,o.qB,w);}
   p.hips.position.set(q.hx,q.hy+(w<1&&(kind==='chair'||p.wasChair)?Math.sin(Math.PI*w)*.1:0),q.hz);p.wasChair=kind==='chair'||(w<1&&p.wasChair);p.hips.rotation.set(0,q.hry,q.hrz);p.up.rotation.set(q.ux,q.uy,q.uz);if(p.real){p.neck.rotation.set(q.nx/2,q.ny/2,q.nz/2);p.head.rotation.copy(p.neck.rotation);}else p.head.rotation.set(q.nx,q.ny,q.nz);

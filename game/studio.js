@@ -91,8 +91,11 @@ function lesson(){ // the current instruction, or null when there is none
     const n=c.lead.name, near=(x,z,r)=>Math.hypot(me.x-x,me.z-z)<r, q=w.G.st[0];
     if(me.st==='work')return `You are tattooing ${n}. The bar shows how far along you are.`;
     if(!c.appt){World.point(c.x,c.z);return (c.st==='in'?`${n} is coming to the counter.<br>Walk over to meet them.`:near(c.x,c.z,1.9)?`Tap the red button to talk to ${n}, then choose “I’ll do it”.`:`Follow the arrow and walk up to ${n}.`)+SKIP;}
-    if(c.st==='in')return `${n} is taking a seat while you get ready.`+SKIP;
-    if(c.st==='wait'){World.point(c.x,c.z);return (near(c.x,c.z,2.2)?'Tap the red button to bring them to your chair.':`Go to ${n} on the sofa.`)+SKIP;}
+    if(c.prep?.heard){const s=w.steps(c),t=s.find(x=>!x[2]&&!x[3]);if(t){const p=w.where[t[1]](),by=near(p.x,p.z,1.1),i=s.filter(x=>x[2]).length+1;World.point(p.x,p.z,t[1]==='chair'?1.6:2.1);
+      if(w.doing)return 'Hold still for a moment…';
+      return `Get ready, ${i} of 4. `+{chair:by?'Tap the red button to wipe the chair and wrap it in clean paper.':'Go to your chair and wipe it down.',shelf:by?`Tap the red button. Pick the needle and ink ${n} asked for.`:'Go to the shelf on the right for your needle and ink.',desk:by?'Tap the red button and print their stencil.':'Go to the front desk and print the stencil.',sink:by?'Tap the red button to wash your hands.':'Wash your hands at the sink. Do it last, because the other jobs make them dirty.'}[t[1]]+(i===1&&!by?'<br>Tap “Chair” below to walk there.':'')+SKIP;}}
+    if(c.st==='in')return `${n} is taking a seat.`+SKIP;
+    if(c.st==='wait'){World.point(c.x,c.z);return (near(c.x,c.z,2.2)?`Tap the red button to ${c.prep?.heard?'bring them to your chair':'hear what they want'}.`:`Go to ${n} on the sofa.`)+SKIP;}
     if(c.st==='toChair')return `${n} is walking to your chair. Head over there too.`+SKIP;
     World.point(q.ax,q.az,1.6);return (near(q.ax,q.az,1.4)?`Tap the red button to tattoo ${n}.`:'Follow the arrow to your stool, next to the chair.')+SKIP;
   }

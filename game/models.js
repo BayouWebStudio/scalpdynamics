@@ -111,6 +111,10 @@ function sink(g,x,z,s,auto){box(g,.55,.86,1.3,mat('#d8d4cb',.6),x,.43,z,0,.02);b
   if(auto){box(g,.46,.36,.5,mat('#e8eaec',.35,.2),x,1.1,z-.33,0,.05);add(g,cyl(.13,.13,.03,20),steel(),x-.24*s,1.1,z-.36,0,0,1.57);box(g,.02,.05,.08,mat('#7be08a',.4,0,1.2),x-.24*s,1.2,z-.14,0,.006);}
   box(g,.03,.7,.9,mat('#a9c4cc',.08,.7),x+.24*s,1.75,z,0,.01);}
 function table(g,x,z){box(g,.55,.05,.95,wood(),x,.4,z,0,.015);for(const a of[-1,1])for(const b of[-1,1])add(g,cyl(.02,.02,.38,6),dark(),x+.21*a,.2,z+.4*b);box(g,.22,.02,.3,mat('#b0654a'),x-.05,.435,z-.2,.3,.006);box(g,.22,.02,.3,mat('#3f5a6b'),x+.05,.435,z+.15,-.4,.006);}
+// clean paper and film over the tattoo chair, and the tray you carry to it
+function wrap(){const g=new T.Group(),p=mat('#cfe3ea',.55),b=new T.Group();box(g,.5,.012,.66,p,0,.597,.02,0,.004);b.position.set(0,.8,-.56);b.rotation.x=.72;box(b,.5,.012,.88,p,0,.077,0,0,.004);g.add(b);const f=new T.Group();f.position.set(0,.48,.64);f.rotation.x=.12;box(f,.5,.012,.68,p,0,.067,0,0,.004);g.add(f);return g;}
+function tray(col,paper){const g=new T.Group();box(g,.4,.02,.28,steel(),0,0,0,0,.01);for(const[w,d,x,z]of[[.4,.012,0,.14],[.4,.012,0,-.14],[.012,.28,.2,0],[.012,.28,-.2,0]])box(g,w,.045,d,steel(),x,.02,z,0,.004);
+  add(g,cyl(.03,.03,.09,12),mat(col,.35),-.12,.055,-.05);add(g,cyl(.011,.024,.04,8),mat('#e9e4da',.5),-.12,.115,-.05);box(g,.14,.014,.05,mat('#7fa6b8',.6),-.08,.02,.07,0,.004);if(paper)box(g,.17,.004,.2,mat('#f4efe2',.8),.09,.018,0,.15,.001);return g;}
 function deliveryBox(){const g=new T.Group();box(g,.42,.3,.34,mat('#b98a55',.9),0,.15,0,0,.012);box(g,.08,.305,.345,mat('#d9c39a',.7),0,.15,0,0,.006);return g;}
 const splats=[0,1,2,3].map(()=>{let g;return()=>g||(g=(()=>{const s=new T.Shape(),n=22;let r=[];for(let i=0;i<n;i++)r.push(R(.1,.17)+(Math.random()<.22?R(.05,.12):0));
   const at=i=>[Math.cos(i/n*6.283)*r[i%n],Math.sin(i/n*6.283)*r[i%n]];s.moveTo(...at(0));for(let i=0;i<n;i++){const[a,b]=at(i),[c,d]=at(i+1);s.quadraticCurveTo(a,b,(a+c)/2,(b+d)/2);}return new T.ShapeGeometry(s,3);})());});
@@ -153,5 +157,5 @@ function merge(group){
     list.forEach(q=>q.dispose());const mesh=new T.Mesh(g,m);mesh.castShadow=mesh.receiveShadow=true;mesh.userData.own=true;out.add(mesh);}
   return out;
 }
-return {coil,mat,box,add,cyl,rbox,sph,person,phone,towel,mop,tattooChair,stool,cart,lampStand,sofa,plant,desk,shelf,sink,table,deliveryBox,mess,car,tree,frame,neon,decor,merge,canvasTex,texMat,planks,bricks,paving,asphalt,checker,concrete,tiles,panels,graffiti,HAIR,CLOTH,STYLE};
+return {coil,mat,box,add,cyl,rbox,sph,person,phone,towel,mop,tattooChair,stool,cart,lampStand,sofa,plant,desk,shelf,sink,table,wrap,tray,deliveryBox,mess,car,tree,frame,neon,decor,merge,canvasTex,texMat,planks,bricks,paving,asphalt,checker,concrete,tiles,panels,graffiti,HAIR,CLOTH,STYLE};
 })();

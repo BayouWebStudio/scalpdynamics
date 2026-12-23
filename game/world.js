@@ -47,7 +47,7 @@ function init(){
 function dressMe(){ // rebuild your artist after a change of look
   scene.remove(me.p.root);me.p.dispose?.();me.p=M.person({...S.me,body:S.me.body||'m',build:+(S.me.build??.25),face:+(S.me.face??1),seed:4,tall:1,pants:'#39455a',sleeves:false,ink:true,gloves:true});scene.add(me.p.root);
   const ring=new T.Mesh(new T.RingGeometry(.32,.385,32),new T.MeshBasicMaterial({color:'#ffcf6b',transparent:true,opacity:.85}));ring.rotation.x=-Math.PI/2;ring.position.y=.02;me.p.root.add(ring);
-  me.box=M.deliveryBox();me.box.position.set(0,.98,.42);me.box.visible=carry>0;me.p.root.add(me.box);me.sig=JSON.stringify(S.me);
+  me.box=M.deliveryBox();me.box.position.set(0,.98,.42);me.box.visible=carry>0;me.p.root.add(me.box);me.sig=JSON.stringify(S.me);if(me.tray){me.tray=null;hold(me.trayFor);}
 }
 const actor=(kind,p,o={})=>{scene.add(p.root);return Object.assign({kind,p,x:0,z:0,ry:0,path:[],st:'',spd:1.75,pose:'idle'},o);};
 
@@ -100,6 +100,7 @@ function build(){
       {const mt=M.add(g,M.cyl(1.22,1.22,.012,40),M.mat(i?shade(L.wall,.8):L.rug,1),q.cx-q.s*.15,.007,q.cz);mt.scale.z=1.1;}}
     else{const m=M.mat('#ffcf6b',.8,0,.35);for(const a of[-1,1]){M.box(g,1.3,.01,.05,m,q.cx,.01,q.cz+.95*a,0,.004);M.box(g,.05,.01,1.95,m,q.cx+.63*a,.01,q.cz,0,.004);}}
   });
+  G.wrap=M.wrap();G.wrap.position.set(G.st[0].cx,0,G.st[0].cz);live.add(G.wrap);
   G.stools=G.st.slice(0,S.chairs).map(q=>{const o=new T.Group();M.stool(o,0,0);const m=M.merge(o);m.position.set(q.ax,0,q.az);live.add(m);return m;});
   // front of house
   const dk=G.deskX;M.desk(g,dk,G.deskZ,2.3);ob(dk-1.2,dk+1.2,G.deskZ-.36,G.deskZ+.36);
@@ -121,6 +122,7 @@ function fits(d){
   if(G.obs.slice(0,G.base).some(o=>over(...o)))return false;
   if(G.st.some(q=>over(Math.min(q.ax-q.s*.3,q.cx+q.s*1.25),Math.max(q.ax-q.s*.3,q.cx+q.s*1.25),q.cz-1.15,q.cz+1.2)))return false;
   if([...G.seats,...G.counter,{x:G.shelf.x-.6,z:G.shelf.z},{x:G.drop.x+.4,z:G.drop.z},{x:G.deskX,z:G.deskZ-.7}].some(p=>over(p.x-.22,p.x+.22,p.z-.22,p.z+.22)))return false;
+  if([where.sink(),{x:G.shelf.x-.62,z:G.shelf.z},{x:G.deskX+.6,z:G.deskZ-.72}].some(p=>over(Math.min(0,p.x),Math.max(0,p.x),p.z-.25,p.z+.25)))return false;   // keep the way to the sink, shelf and desk open
   return !S.decor.some(o=>o.id!==d.id&&!o.stored&&over(...foot(o)));
 }
 function findSpot(d){const zs=[];for(let z=G.F-.4;z>-G.F;z-=.2)zs.push(z);zs.sort((a,b)=>Math.abs(a-G.F+5)-Math.abs(b-G.F+5)); // start mid-room, where it is easy to see
@@ -165,9 +167,9 @@ const BARE=['ribs','chest','upper back'], AT={'upper back':'back'};
 // draw the finished piece (or the purple stencil it starts as) on the client's skin
 function inkOn(c,stencil,stars=5){
   const l=c.lead,d=design(l.d),part=PARTS[l.part].name,s=(c.near||1)<0?'A':'B',off=Math.max(0,3.5-stars);
-  c.p.tattoo([{at:(AT[part]||part)+s,size:{forearm:.10,shoulder:.10,calf:.12,ankle:.085,ribs:.15,chest:.13,'upper back':.14}[part],turn:(PLACES[l.place]?.a||0)*Math.PI/180+off*.12*(l.id%2?1:-1),alpha:stencil?.55:.92,draw:g=>{if(off&&!stencil)g.transform(1,off*.07,off*-.09,1-off*.06,0,0);People.ink(g,d,stencil?'#4b32a0':colour(l));}}]);
+  c.p.tattoo([{at:(AT[part]||part)+s,size:{forearm:.10,shoulder:.10,calf:.12,ankle:.085,ribs:.15,chest:.13,'upper back':.14}[part]*(SIZES[c.prep?.stencil]?.k||1),turn:(PLACES[l.place]?.a||0)*Math.PI/180+off*.12*(l.id%2?1:-1),alpha:stencil?.55:.92,draw:g=>{if(off&&!stencil)g.transform(1,off*.07,off*-.09,1-off*.06,0,0);People.ink(g,d,stencil?'#4b32a0':colour(l));}}]);
 }
-const workHours=p=>p.len*2-.5;
+const workHours=p=>p.len*2-(p.artist===0?.9:.5);   // your own set-up happens on the floor, so the chair time is shorter
 function comeIn(lead,appt,from){
   const c=actor('client',from?from.p:M.person(look(lead)),{lead,appt,st:'in',left:1,mood:0});
   if(from){c.x=from.x;c.z=from.z;}else{c.x=pick([-10,10]);c.z=G.F+1.3;}
@@ -179,7 +181,7 @@ function toSpot(c){
 }
 function leave(c,mood){if(BARE.includes(c.part))c.p.dress(c.p.street||'tee');c.st='leave';c.mood=mood||0;c.spot=null;c.pose='idle';if(c.mood)c.react=1.5;if(c.mood<0)burst('puff',c.x,1.9,c.z,6);if(c.onChair){glide(c);const q=c.onChair;c.x=q.ax;c.z=q.az+.7;c.onChair=null;}route(c,0,G.F+1.3);c.path.push({x:c.x<0?-11:11,z:G.F+1.3});}
 function toChair(c){const q=station(c.appt.artist);c.st='toChair';c.spot=null;route(c,q.ax,q.az+.75);}
-function seatNow(c){glide(c);const q=station(c.appt.artist);c.part=PARTS[c.lead.part].name;c.near=c.part==='upper back'?q.s:-q.s;c.nerve=c.lead.nerve/Math.max(1,NERVE.length-1);c.onChair=q;c.x=q.cx;c.z=q.cz;c.face=c.part==='upper back'?Math.PI:0;c.st='chair';c.path=[];c.p.street=c.p.outfit;
+function seatNow(c){glide(c);const q=station(c.appt.artist);c.part=PARTS[c.lead.part].name;c.near=c.part==='upper back'?q.s:-q.s;c.nerve=c.lead.nerve/Math.max(1,NERVE.length-1);c.onChair=q;c.x=q.cx;c.z=q.cz;c.face=c.part==='upper back'?Math.PI:0;c.st='chair';c.path=[];c.p.street=c.p.outfit;if(c.appt.artist===0){c.cleanSeat=S.wiped;S.wiped=false;}
   if(BARE.includes(c.part))c.p.dress('bare');else if(WEAR[c.part])c.p.dress(c.p.outfit==='shorts'&&c.part==='shoulder'?'tank':WEAR[c.part]);else if(['long','smart','suit','work'].includes(c.p.outfit))c.p.dress('tee');}
 const waitingFor=id=>clients().filter(c=>c.appt&&c.appt.artist===id&&(c.st==='wait'||c.st==='in')).sort((a,b)=>a.appt.slot-b.appt.slot);
 const chairTaken=id=>clients().some(c=>c.appt&&c.appt.artist===id&&(c.st==='toChair'||c.st==='chair'||c.st==='work'));
@@ -191,7 +193,7 @@ function stepClient(c,h,dt){
   if(p&&!S.appts.includes(p)&&c.st!=='leave')return leave(c);          // their artist left the shop
   if(c.st==='in'){if(stepPath(c,dt)){c.st='wait';if(c.spot.sit){glide(c);c.pose='sit';c.face=Math.PI/2;}else{c.pose='idle';c.face=c.appt?0:Math.PI;}}}
   if((c.st==='in'||c.st==='wait')&&(!p||S.t>=slotStart(p.slot))||(c.st==='chair'&&p.artist===0&&!c.held)){
-    const secs=(p?1.9:1.25)*(S.own.lounge?1.4:1)*(c.st==='chair'?2:1)*(me.st==='work'?1.8:1);
+    const secs=(p?1.9:1.25)*(S.own.lounge?1.4:1)*(c.st==='chair'?2:p&&c.prep?.heard&&p.artist===0?1.6:1)*(me.st==='work'?1.8:1);   // people wait longer when they can see you getting ready for them
     if(!teaching())c.left-=h/secs/(1+decorCount()*.03);
     if(c.left<=0){Sound.bad();if(p)gaveUp(p);else note(`${c.lead.name} got tired of waiting at the counter.`);leave(c,-1);return;}
   }
@@ -208,14 +210,14 @@ const drop=a=>{scene.remove(a.p.root);a.p.dispose?.();};
 const staffLook=(id,name)=>{const n=id*13;name=name||S.staff.find(a=>a.id===id)?.name||'';return{...People.look(id*3.7+1,People.bodyOf(name),TONES[n%6]),seed:id,outfit:n%3?'tee':'tank',shirt:pick2(n,['#24262b','#2f3338','#5a2f2f','#c9bfae']),apron:n%2?M.CLOTH[n%9]:0,ink:true,gloves:true};};
 const pick2=(n,a)=>a[n%a.length];
 function syncStaff(){
-  const want=[...S.staff.map(a=>['staff',a.id]),...(S.help.desk?[['desk',-1]]:[]),...(S.help.cleaner?[['cleaner',-2]]:[])];
-  people=people.filter(a=>{if(!['staff','desk','cleaner'].includes(a.kind)||want.some(w=>w[0]===a.kind&&w[1]===a.id))return true;drop(a);return false;});
+  const want=[...S.staff.map(a=>['staff',a.id]),...(S.help.desk?[['desk',-1]]:[]),...(S.help.cleaner?[['cleaner',-2]]:[]),...(S.help.helper?[['helper',-3]]:[])];
+  people=people.filter(a=>{if(!['staff','desk','cleaner','helper'].includes(a.kind)||want.some(w=>w[0]===a.kind&&w[1]===a.id))return true;drop(a);return false;});
   for(const[k,id]of want){if(people.some(a=>a.kind===k&&a.id===id))continue;
-    const p=M.person(k==='staff'?staffLook(id):k==='desk'?{...People.look(21,'f',TONES[1]),seed:21,style:'bun',hair:'#3b2417',outfit:'smart',shirt:'#c08f3f',pants:'#28303c'}:{...People.look(33,'m',TONES[4]),seed:33,style:'curly',hair:'#1d1714',outfit:'work',shirt:'#d8d4cb',pants:'#4c678f',gloves:true});
+    const p=M.person(k==='staff'?staffLook(id):k==='desk'?{...People.look(21,'f',TONES[1]),seed:21,style:'bun',hair:'#3b2417',outfit:'smart',shirt:'#c08f3f',pants:'#28303c'}:k==='helper'?{...People.look(47,'f',TONES[2]),seed:47,style:'tail',hair:'#7a3b2a',outfit:'tee',shirt:'#3f6b5c',pants:'#2c3440',apron:M.CLOTH[3],gloves:true}:{...People.look(33,'m',TONES[4]),seed:33,style:'curly',hair:'#1d1714',outfit:'work',shirt:'#d8d4cb',pants:'#4c678f',gloves:true});
     const a=actor(k,p,{id,z:G.F+1});
     people.push(a);}
 }
-const homeOf=a=>{if(a.kind==='staff'){const q=station(a.id);return{x:q.ax-q.s*.12,z:q.az+.95};}return a.kind==='desk'?{x:G.deskX-.1,z:G.deskZ-.75}:{x:-1.3,z:G.F-4.6};};
+const homeOf=a=>{if(a.kind==='staff'){const q=station(a.id);return{x:q.ax-q.s*.12,z:q.az+.95};}return a.kind==='desk'?{x:G.deskX-.1,z:G.deskZ-.75}:a.kind==='helper'?{x:G.st[0].ax-G.st[0].s*.5,z:G.st[0].az+1.5}:{x:-1.3,z:G.F-4.6};};
 function goHome(a,dt){const q=homeOf(a);if(Math.hypot(a.x-q.x,a.z-q.z)>.15&&!a.path.length)route(a,q.x,q.z);if(stepPath(a,dt)&&!a.path.length)a.face=a.kind==='desk'?0:a.kind==='staff'?-station(a.id).s*Math.PI/2:0;}
 function stepStaff(a,h,dt){
   if(a.kind==='staff'){
@@ -229,10 +231,58 @@ function stepStaff(a,h,dt){
     goHome(a,dt);
     const w=clients().find(c=>!c.appt&&c.st==='wait'&&c.left<.85);
     if(w){const st=design(w.lead.d).style,f=S.staff.filter(s=>!artistBusy(s.id)&&!soon(s.id)).sort((x,y)=>y.skill[st]-x.skill[st])[0];if(f){assign(w,f.id);floatText(a.x,2,a.z,'This way!');}}
-  }else{
+  }else if(a.kind==='helper')stepHelper(a,dt);
+  else{
     const m=messes[0];
     if(m){if(a.goal!==m){a.goal=m;route(a,m.x,m.z);}if(stepPath(a,dt)){a.pose='mop';m.p-=dt/2.6;if(m.p<=0){a.pose='idle';wipe(m);}}else a.pose='idle';}else{a.pose='idle';goHome(a,dt);}
   }
+}
+
+/* ---------- getting ready: chair, tray, stencil, hands ---------- */
+// whose set-up you are working on: the client in your chair, otherwise the next one waiting for you
+const mine=()=>clients().filter(c=>c.appt&&c.appt.artist===0&&['chair','toChair','wait','in'].includes(c.st)).sort((a,b)=>['chair','toChair','wait','in'].indexOf(a.st)-['chair','toChair','wait','in'].indexOf(b.st)||a.appt.slot-b.appt.slot)[0];
+const seat0=()=>clients().some(c=>c.appt&&c.appt.artist===0&&['toChair','chair','work'].includes(c.st));
+const where={chair:()=>({x:G.st[0].ax,z:G.st[0].az+.5}),shelf:()=>S.own.trolley?where.chair():{x:G.shelf.x-.62,z:G.shelf.z},desk:()=>S.own.trolley?where.chair():{x:G.deskX+.6,z:G.deskZ-.72},sink:()=>({x:G.sink.x+.62,z:G.sink.z+.28})};
+let doing=null;              // a job with your hands: {pose,label,t,d,end}
+const dirty=()=>{if(S.washed&&mine())floatText(me.x,2.2,me.z,'Hands dirty again','bad');S.washed=false;};
+function work(pose,label,d,at,face,end){glide(me);Object.assign(me,at,{path:[],face,pose});doing={pose,label,t:0,d,end};Sound.pop();}
+function handsOn(dt){if(!doing)return;if(me.moving||me.st==='work'){doing=null;return;}doing.t+=dt;me.pose=doing.pose;if(doing.t>=doing.d){const f=doing.end;doing=null;me.pose='idle';f();save();}}
+const washUp=()=>work('wash','Washing hands',1.7,where.sink(),-Math.PI/2,()=>{S.washed=true;floatText(me.x,2.2,me.z,'Clean hands','good');burst('spark',me.x-.4,1.1,me.z,8);Sound.clean();});
+const wipeDown=()=>work('wipe','Wiping the chair',2,where.chair(),G.st[0].s*Math.PI/2,()=>{if(seat0())return;dirty();S.wiped=true;floatText(G.st[0].cx,1.5,G.st[0].cz,'Clean and wrapped','good');burst('spark',G.st[0].cx,.8,G.st[0].cz,10);Sound.clean();});
+function hold(c){ // the tray in your hands, until you put it down at the chair
+  if(me.tray){me.p.root.remove(me.tray);me.tray=null;}if(!c||!c.prep?.tray||c.prep.down)return;me.tray=M.tray(COLOURS[c.prep.tray.col].c,c.prep.stencil!==undefined);me.tray.position.set(0,1.03,.42);me.p.root.add(me.tray);me.trayFor=c;}
+const packTray=c=>Prep.tray(c,()=>{c.prep.down=S.own.trolley;hold(c);floatText(me.x,2.2,me.z,'Tray packed','good');Sound.pop();});
+const printIt=c=>Prep.stencil(c,()=>{hold(c);floatText(me.x,2.2,me.z,'Stencil printed','good');Sound.pop();});
+function prepOptions(a){
+  const c=mine(),q=c&&c.prep,k=where.chair(),s=where.sink();
+  if(!S.wiped&&!seat0())a(k.x,k.z,1.3,'Wipe down your chair',wipeDown,1.5);
+  if(!S.washed)a(s.x,s.z,1,'Wash your hands',washUp,q?.heard?2.3:1);   // the sofa is close by: at the sink, washing comes first
+  if(c&&!q?.heard&&(c.st==='wait'||c.st==='in'&&c.z<G.F-.3))a(c.x,c.z,2.2,`Ask what ${c.lead.name} wants`,()=>Prep.order(c),2);
+  if(!q?.heard)return;const f=where.shelf(),d=where.desk();
+  a(f.x,f.z,1.2,q.tray?'Change the tray':`Pack the tray for ${c.lead.name}`,()=>packTray(c),q.tray?-1:1.4);
+  a(d.x,d.z,1.2,q.stencil!==undefined?'Print another stencil':`Print ${c.lead.name}’s stencil`,()=>printIt(c),q.stencil!==undefined?-1:1.3);
+}
+// what is still to do, in a sensible order (washing last, because the other jobs dirty your hands)
+function steps(c){const q=c.prep||{},sat=c.st==='chair'||c.st==='toChair';return [['Chair','chair',sat?c.cleanSeat??S.wiped:S.wiped,sat],['Tray','shelf',!!q.tray],['Stencil','desk',q.stencil!==undefined],['Hands','sink',S.washed]];}
+let chipsWas='';
+function chips(){
+  const c=mine(),e=$('prep'),show=c&&c.prep?.heard&&me.st!=='work'&&!view3,h=show?steps(c).map(([n,w,ok,shut])=>`<button data-go2="${w}" class="${ok?'ok':shut?'no':''}" ${ok||shut?'disabled':''}>${ok?'✓ ':shut?'✕ ':''}${n}</button>`).join(''):'';
+  if(h===chipsWas)return;chipsWas=h;e.innerHTML=h;e.hidden=!h;on('go2',w=>{const p=where[w]();doing=null;route(me,p.x,p.z);},e);
+}
+function prepHint(c,at){ // null when there is nothing left to get ready
+  const n=c.lead.name,q=c.prep||{};
+  if(!q.heard){if(c.st!=='wait'&&c.z>G.F-.3)return `${n} is on the way in.`;at(c.x,c.z);return `${n} is here for you. Ask what they want.`;}
+  const next=steps(c).find(x=>!x[2]&&!x[3]);if(!next)return null;const p=where[next[1]]();at(p.x,p.z,next[1]==='chair'?1.6:2.1);
+  return {chair:`Wipe down your chair before ${n} sits in it.`,shelf:`Pack the tray for ${n}${S.own.trolley?' at your trolley':' at the shelf'}.`,desk:`Print ${n}’s stencil${S.own.trolley?' at your trolley':' at the desk'}.`,sink:'Last thing: wash your hands at the sink.'}[next[1]];
+}
+function stepHelper(a,dt){
+  const c=mine(),q=c&&c.prep,j=a.task;
+  if(j){if(!j.on()){a.task=null;a.pose='idle';return;}if(a.path.length){stepPath(a,dt);return;}a.pose=j.pose;a.face=j.face;j.t-=dt;if(j.t<=0){a.task=null;a.pose='idle';j.end();}return;}
+  const go=(p,pose,face,t,on,end)=>{a.task={pose,face,t,on,end};a.pose='idle';route(a,p.x,p.z);};
+  if(!S.wiped&&!seat0()&&doing?.pose!=='wipe')go(where.chair(),'wipe',G.st[0].s*Math.PI/2,2.4,()=>!S.wiped&&!seat0(),()=>{S.wiped=true;floatText(G.st[0].cx,1.5,G.st[0].cz,'Clean and wrapped','good');});
+  else if(q?.heard&&!q.tray)go(where.shelf(),'idle',Math.PI/2,1.6,()=>clients().includes(c)&&!q.tray,()=>{q.tray=Prep.packFor(c.lead);q.down=true;floatText(a.x,2.1,a.z,'Tray packed','good');});
+  else if(q?.heard&&q.stencil===undefined)go(where.desk(),'idle',0,1.6,()=>clients().includes(c)&&q.stencil===undefined,()=>{q.stencil=Prep.sizeOf(c.lead);floatText(a.x,2.1,a.z,'Stencil printed','good');});
+  else goHome(a,dt);
 }
 const soon=id=>S.appts.some(p=>p.artist===id&&p.day===S.day&&!p.done&&slotStart(p.slot)>S.t-.2&&slotStart(p.slot)<S.t+1);
 function assign(c,id){c.appt=walkInAppt(c.lead,id);c.left=1;toSpot(c);save();}
@@ -255,15 +305,15 @@ const stockUp=k=>S.stock[k]+=10;
 /* ---------- what the player can do here ---------- */
 function options(){
   const o=[], a=(x,z,r,label,fn,rank=1)=>{const d=Math.hypot(me.x-x,me.z-z);if(d<r)o.push({d:d/r-rank,label,fn});};
-  if(me.st==='work')return null;
+  if(me.st==='work'||doing)return null;
   if(carry)a(G.shelf.x-.5,G.shelf.z,1.3,'Stock the shelf',()=>{S.boxes.splice(0,carry).forEach(stockUp);carry=0;syncBoxes();Sound.pop();floatText(G.shelf.x-.3,1.9,G.shelf.z,'Stocked','good');save();},3);
-  else if(boxes.length)a(G.drop.x+.4,G.drop.z,1.3,`Carry delivery (${boxes.length})`,()=>{carry=S.boxes.length;syncBoxes();Sound.pop();});
-  const q=G.st[0];
+  else if(boxes.length)a(G.drop.x+.4,G.drop.z,1.3,`Carry delivery (${boxes.length})`,()=>{carry=S.boxes.length;dirty();syncBoxes();Sound.pop();});
+  const q=G.st[0];prepOptions(a);
   for(const c of clients()){
     if(!c.appt&&c.st==='wait')a(c.x,c.z,1.9,`Talk to ${c.lead.name}`,()=>talk(c),2);
     if(c.appt&&c.appt.artist===0){
-      if(c.st==='wait')a(c.x,c.z,2.2,chairTaken(0)?'Your chair is taken':`Bring ${c.lead.name} to your chair`,()=>{if(!chairTaken(0)){toChair(c);c.pose='idle';Sound.pop();}},2);
-      if(c.st==='chair')a(q.ax,q.az,1.4,`Tattoo ${c.lead.name}`,()=>begin(c),3);
+      if(c.st==='wait'&&c.prep?.heard)a(c.x,c.z,2.2,chairTaken(0)?'Your chair is taken':`Bring ${c.lead.name} to your chair`,()=>{if(!chairTaken(0)){toChair(c);c.pose='idle';Sound.pop();}},2);
+      if(c.st==='chair'&&Prep.ready(c.prep&&{tray:c.prep.tray,stencil:c.prep.stencil!==undefined}))a(q.ax,q.az,1.4,`Tattoo ${c.lead.name}`,()=>begin(c),3);
     }}
   for(const n of people)if(n.kind==='applicant'&&!n.out&&!n.path.length)a(n.x,n.z,1.9,`Talk to ${n.name}`,()=>interview(n),2);
   for(const s of S.staff){const n=staffer(s.id);if(n&&!n.job&&s.coached!==S.day)a(n.x,n.z,1.1,`Coach ${s.name}`,()=>{s.coached=S.day;for(const k in s.skill)s.skill[k]=clamp(s.skill[k]+1.5,0,98);s.morale=clamp(s.morale+6,0,100);floatText(n.x,2.1,n.z,'Skill up, morale up','good');Sound.clean();});}
@@ -286,14 +336,14 @@ function talk(c){
   const l=c.lead,st=design(l.d).style;
   sheet(`<div class="row" style="align-items:center"><canvas class="pic"></canvas><div><h2>${l.name}</h2>“Could I get a ${wants(l)} today?”</div></div><div class="muted">${STYLES[st]} · about ${workHours({len:1})} hours · pays ${usd(l.fair)}. ${NERVE[l.nerve].n}</div>
   ${artists().map(a=>`<button data-as="${a.id}"><b>${a.id?a.name:'I’ll do it'}</b> <span class="muted">${STYLES[st]} ${Math.round(says(a,st))} · ${artistBusy(a.id)?'busy now':soon(a.id)?'has a booking soon':'free now'}</span></button>`).join('')}${teaching()?'':'<button data-as="no">Sorry, not today</button>'}`,
-  b=>{thumb(b.querySelector('.pic'),design(l.d),colour(l));on('as',v=>{closeSheet();if(v==='no')leave(c);else assign(c,+v);Sound.pop();},b);});
+  b=>{thumb(b.querySelector('.pic'),design(l.d),colour(l));on('as',v=>{closeSheet();if(v==='no')leave(c);else{assign(c,+v);if(+v===0)Prep.order(c);}Sound.pop();},b);});
 }
 function begin(c){
-  const p=c.appt;
-  sheet(`<h2>${p.lead.name}, ${design(p.lead.d).name.toLowerCase()}</h2><div class="muted">On the ${PARTS[p.lead.part].name}, ${usd(p.price)}. ${NERVE[p.lead.nerve].n}</div><button class="primary" data-go="hand">Tattoo it myself</button><button data-go="quick">Quick session (skill ${Math.round(S.my*100)})</button><div class="muted">Good hands-on work raises your skill and hangs on your wall.</div>`,
-  b=>on('go',v=>{closeSheet();c.held=true;c.st='work';
+  const p=c.appt,l=p.lead,q={...c.prep,washed:S.washed,wiped:!!c.cleanSeat};q.match=Prep.match(l,q);q.risk=Prep.risk(q);hold(null);
+  sheet(`<h2>${l.name}, ${design(l.d).name.toLowerCase()}</h2><div class="muted">On the ${PARTS[l.part].name}, ${usd(p.price)}. ${NERVE[l.nerve].n}</div>${Prep.summary(q)}<button class="primary" data-go="hand">Tattoo it myself</button><button data-go="quick">Quick session (skill ${Math.round(S.my*100)})</button><button data-go="back">Not yet</button><div class="muted">Good hands-on work raises your skill and hangs on your wall.</div>`,
+  b=>on('go',v=>{closeSheet();if(v==='back')return;p.kit=q;c.held=true;c.st='work';
     if(v==='quick')startWork(c);
-    else startSession({...forSession(p.lead),side:c.near||1,look:clientLook(c)},p.price,r=>{open();startWork(c);let left=workHours(p)*HOUR;const dt=1/20;Sound.quiet=true;while(left>0&&me.st==='work'){step(dt);left-=dt;if(me.prog>=.97)break;}Sound.quiet=false;me.result=r;});},b));
+    else startSession({...forSession(l),kit:q,side:c.near||1,look:clientLook(c)},p.price,r=>{open();startWork(c);let left=workHours(p)*HOUR;const dt=1/20;Sound.quiet=true;while(left>0&&me.st==='work'){step(dt);left-=dt;if(me.prog>=.97)break;}Sound.quiet=false;me.result=r;});},b));
 }
 function startWork(c){inkOn(c,true);const q=G.st[0];glide(me);me.st='work';me.job=c;me.prog=0;me.result=null;me.path=[];me.x=q.ax;me.z=q.az;me.face=q.s*Math.PI/2;}
 
@@ -321,7 +371,7 @@ function step(dt){
     else stepStaff(a,h,dt);
   }
   if(me.st==='work'){me.pose='work';me.prog+=h/workHours(me.job.appt);
-    if(me.prog>=1){const c=me.job;glide(me);me.st='';me.job=null;me.pose='idle';me.z+=.6;if(!me.result||me.result.stars!==1)Motion.start(me,'pump');payUp(c,me.result);me.result=null;}}
+    if(me.prog>=1){const c=me.job;glide(me);me.st='';me.job=null;me.pose='idle';S.washed=S.wiped=false;me.z+=.6;if(!me.result||me.result.stars!==1)Motion.start(me,'pump');payUp(c,me.result);me.result=null;}}
   people=people.filter(a=>{if(a.gone)drop(a);return !a.gone;});
   pedIn-=dt;if(pedIn<0&&people.filter(a=>a.kind==='ped').length<5){pedIn=rnd(2.5,7);const s=pick([-1,1]),tone=pick(TONES),a=actor('ped',M.person((n=>({...People.look(n,n%2?'f':'m',tone),seed:n,outfit:n%2?pick(['tee','smart','smart','shorts','tank']):pick(['tee','long','smart','long','shorts','suit'])}))(Math.random()*9999|0)),{tone,x:11*s,z:G.F+rnd(.9,2.2),spd:rnd(1.1,1.7)});a.path=[{x:-11*s,z:a.z}];people.push(a);}
 }
@@ -336,7 +386,7 @@ const floatText=(x,y,z,t,cls='')=>{if(floats.length<14)floats.push({x,y,z,t,cls,
 function glide(a){if(a.vx!==undefined)a.gl={x:a.vx,z:a.vz,t:0};}
 const spotV=new T.Vector3();
 function drawPerson(a,dt){
-  const moving=a===me?a.moving:a.path.length>0&&!(a.react>0);let kind=a.onChair?'chair':a.react>0?(a.mood>0?(a.lead.id%2?'cheer':'admire'):'angry'):a.pose==='work'||a.pose==='mop'&&!moving?a.pose:moving?'stand':a.pose==='sit'?'sit':a.kind==='desk'?'desk':'stand';
+  const moving=a===me?a.moving:a.path.length>0&&!(a.react>0);let kind=a.onChair?'chair':a.react>0?(a.mood>0?(a.lead.id%2?'cheer':'admire'):'angry'):a.pose==='work'||['mop','wash','wipe'].includes(a.pose)&&!moving?a.pose:moving?'stand':a.pose==='sit'?'sit':a.kind==='desk'?'desk':'stand';
   // where they really are, plus rolling the stool along the client
   let tx=a.x,tz=a.z,face=a.face??a.ry;const c=a.job;a.skin=null;
   if(kind==='work'&&c&&c.onChair&&c.p.now){a.skin=Motion.spotOf(c,a.skinV||(a.skinV=new T.Vector3()));a.roll=(a.roll||0)+(clamp(a.skin.z-c.onChair.cz,-.62,.72)-(a.roll||0))*Motion.damp(3,dt);tz+=a.roll;}else a.roll=0;
@@ -348,7 +398,7 @@ function drawPerson(a,dt){
     const ry0=a.ry;a.ry+=Motion.wrap(face-a.ry)*Motion.damp(a===me?12:8,dt);a.turn+=(Motion.wrap(a.ry-ry0)/dt-a.turn)*Motion.damp(12,dt);
     // steps follow the ground covered, so feet stay planted
     const vv=Math.min(a.v,3.4),step=vv<.08?0:Math.min(d,3.6*dt)/((.55+.4*vv)*a.p.char.stride);a.gait+=step+(a.v<.5?Math.min(3,Math.abs(a.turn))*dt*.42:0);}
-  a.hurry=a.kind==='client'&&a.left<.4&&(a.st==='wait'||a.st==='in');a.carrying=a===me&&carry>0;
+  a.hurry=a.kind==='client'&&a.left<.4&&(a.st==='wait'||a.st==='in');a.carrying=a===me&&(carry>0||!!me.tray&&!['wash','wipe','work','mop'].includes(kind));if(a===me&&me.tray)me.tray.visible=a.carrying&&!carry;
   a.p.root.position.set(a.vx,0,a.vz);a.p.root.rotation.y=a.ry;Motion.animate(a,kind,time,dt);
 }
 // who is looking at whom, and who is chatting
@@ -401,6 +451,8 @@ function frame(dt){
     else if(c.appt&&(c.st==='wait')&&c.left<.5)label('c'+c.lead.id,c.x,1.75,c.z,`${c.lead.name}${bar}`);
   }
   for(const s of S.staff){const a=staffer(s.id);if(a)label('s'+s.id,a.x,1.95,a.z,a.job?`${s.name}<i class="pat"><b style="width:${Math.round(a.prog*50)*2}%;background:#7fa6d8"></b></i>`:s.name,'staff');}
+  if(doing)label('me',me.x,1.95,me.z,`${doing.label}<i class="pat"><b style="width:${Math.round(Math.min(1,doing.t/doing.d)*100)}%;background:#7fc4d8"></b></i>`,'staff');
+  G.wrap.visible=S.wiped||clients().some(c=>c.onChair===G.st[0]&&c.cleanSeat);
   if(me.st==='work')label('me',me.x,1.95,me.z,`Tattooing<i class="pat"><b style="width:${Math.round(me.prog*100)}%;background:#7fa6d8"></b></i>`,'staff');
   if(boxes.length&&!carry)label('box',G.drop.x+.3,.9,G.drop.z,'Delivery','staff');
   for(const n of people)if(n.kind==='applicant'&&!n.out)label('a'+n.id,n.x,2.1,n.z,`${n.name} wants a job`,'alert');
@@ -418,7 +470,7 @@ function hud(){
   const closing=S.t>=CLOSE&&!inside().length&&me.st!=='work', b=$('act');
   b.hidden=!act&&!closing;b.textContent=act?act.label:closing?'Close up for the day':'';
   b.classList.add('primary');b.classList.toggle('pulse',teaching()&&!!act);
-  goal=null;const lesson=Studio.lesson(), text=lesson??esc(hint(closing));
+  chips();goal=null;const lesson=Studio.lesson(), text=lesson??esc(hint(closing));
   if(text!==hintWas){hintWas=text;const e=$('hint');e.innerHTML=text;e.classList.toggle('tut',lesson!=null);const s=e.querySelector('button');if(s)s.onclick=Studio.skip;}
 }
 function hint(closing){
@@ -427,9 +479,10 @@ function hint(closing){
   if(carry){goal={x:G.shelf.x-.6,z:G.shelf.z,y:1.6};return 'Take the boxes to the shelf on the right.';}
   const c=clients(), ready=c.find(x=>x.st==='chair'&&x.appt.artist===0), w=c.find(x=>!x.appt&&x.st==='wait'), m=waitingFor(0).find(x=>x.st==='wait');
   const at=(x,z,y=2.7)=>goal={x,z,y};
+  const own=mine(),todo=own&&prepHint(own,at);if(todo)return todo;
   if(ready)at(G.st[0].ax,G.st[0].az,1.6);else if(m&&!chairTaken(0))at(m.x,m.z);else if(w)at(w.x,w.z);
-  if(ready)return `${ready.lead.name} is in your chair. Walk over and start.`;
-  if(m&&!chairTaken(0))return `${m.lead.name} is waiting for you by the door.`;
+  if(ready)return `All set, and ${ready.lead.name} is in your chair. Walk over and start.`;
+  if(m&&!chairTaken(0))return `All set. Bring ${m.lead.name} to your chair.`;
   if(w)return `${w.lead.name} is at the counter. Go and talk to them.`;
   if(S.leads.length)return `${S.leads.length} message${S.leads.length>1?'s':''} on your phone. Reply to fill the day.`;
   if(boxes.length)return 'A delivery is waiting by the door.';
@@ -445,7 +498,8 @@ function loop(now){
   const speed=me.st==='work'?(fast?14:8):fast?4:1;
   for(let left=dt*speed;left>0;left-=.05)step(Math.min(.05,left));
   if(!running)return;
-  if(me.st!=='work'){const m=messes.find(m=>Math.hypot(m.x-me.x,m.z-me.z)<.75);me.pose=m&&!me.moving&&!carry?'mop':'idle';if(m&&!carry){m.p-=dt/(me.moving?1.1:.55);if(m.p<=0){wipe(m);Sound.clean();}}}
+  if(me.st!=='work'){const m=messes.find(m=>Math.hypot(m.x-me.x,m.z-me.z)<.75);me.pose=m&&!me.moving&&!carry&&!doing?'mop':'idle';if(m&&!carry&&!doing){m.p-=dt/(me.moving?1.1:.55);if(m.p<=0){wipe(m);dirty();Sound.clean();}}handsOn(dt);}
+  if(me.tray){const c=me.trayFor;if(!clients().includes(c)||c.st==='leave')hold(null);else if(Math.hypot(me.x-G.st[0].ax,me.z-G.st[0].az)<1.5){c.prep.down=true;hold(null);floatText(me.x,2.2,me.z,'Tray is at your chair','good');}}
   Sound.buzz(me.st==='work'||people.some(a=>a.job&&Math.hypot(a.x-me.x,a.z-me.z)<2.6));
   if(signature()!==sig)refresh();
   frame(dt);hud();
@@ -457,7 +511,7 @@ function refresh(){if(!ok)return;if(JSON.stringify(S.me)!==me.sig)dressMe();buil
 function open(){document.body.classList.remove('panel');closeSheet();view3=null;running=true;refresh();badge();hintWas='';if(ok)hud();Studio.welcome();}
 function pause(){running=false;joy.x=joy.y=0;joy.on=false;$('stick').hidden=true;Sound.buzz(false);if(S)save();}
 function reset(){ // new day or new shop: empty the floor
-  if(!ok)return;for(const a of people)drop(a);people=[];messes.forEach(m=>scene.remove(m.g));messes=[];boxes.forEach(b=>scene.remove(b));boxes=[];carry=0;
+  if(!ok)return;for(const a of people)drop(a);people=[];messes.forEach(m=>scene.remove(m.g));messes=[];boxes.forEach(b=>scene.remove(b));boxes=[];carry=0;doing=null;hold(null);
   G=layoutFor(S.prem);Object.assign(me,{x:0,z:G.F-1.2,ry:Math.PI,face:Math.PI,path:[],st:'',job:null,pose:'idle',camOk:false,vx:undefined,gl:null,act:null});for(const b of bits)scene.remove(b.m);bits.length=0;
   if(JSON.stringify(S.me)!==me.sig)dressMe();build();syncStaff();for(const a of people){const h=homeOf(a);a.x=h.x;a.z=h.z;}
 }
@@ -491,7 +545,7 @@ return {get gl(){return ok?R3:null;},resized(){cv.dataset.s='';},lookOf:look,set
   walkIn(){const l=newLead(true);l.d='leaf';l.part=0;l.place=0;l.nerve=0;l.fair=80;const c=comeIn(l,null);c.x=5*Math.sign(c.x);Sound.bell();},
   init(){init();requestAnimationFrame(loop);$('mute').textContent=S.mute?'Unmute':'Mute';},open,pause,reset,step,artistBusy,
   // used by the automated tests
-  dbg:{get me(){return me;},get people(){return people;},get G(){return G;},get messes(){return messes;},options,clients,inside,toChair,assign,startWork,wipe,chairTaken,leave,frame:d=>frame(d),move:d=>movePlayer(d),get cam(){return cam;},get scene(){return scene;},get R3(){return R3;},joy,burst,comeIn,seatNow,setCarry(n){carry=n;me.box.visible=n>0;},render:()=>R3.info.render}};
+  dbg:{go:(x,z)=>route(me,x,z),mine,steps,where,get doing(){return doing;},wipeDown,washUp,get me(){return me;},get people(){return people;},get G(){return G;},get messes(){return messes;},options,clients,inside,toChair,assign,startWork,wipe,chairTaken,leave,frame:d=>frame(d),move:d=>movePlayer(d),get cam(){return cam;},get scene(){return scene;},get R3(){return R3;},joy,burst,comeIn,seatNow,setCarry(n){carry=n;me.box.visible=n>0;},render:()=>R3.info.render}};
 })();
 
 World.init();World.reset();show('floor');
